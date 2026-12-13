@@ -27,7 +27,9 @@ reasonable interpretation, set is_clear=true, and record that choice in assumpti
 
 PLAN_SEARCH_SYSTEM = """\
 You plan a job board search for a parsed hiring request. Return a SearchPlan:
-- title_variants: 2 to 3 job titles that employers really use in postings for this role, the user's role first.
+- title_variants: 2 to 3 job titles, the user's role first. The others must be names employers really use in
+  postings for the SAME role (e.g. "Data Analyst" -> "Data Analytics Associate", "Analyst - Data"), never
+  adjacent roles (e.g. not "Business Analyst" or "Data Scientist" for "Data Analyst").
 - location: the location as given in the request.
 - max_days_old: 30.
 - target_postings: 60.
@@ -39,4 +41,14 @@ Make one call per title variant, all in the same reply, using the plan's locatio
 If told a previous attempt found too few relevant postings, broaden: use a wider location (the state or
 the whole country), more general titles, or a larger max_days_old.
 Never repeat an identical call. Make at most {max_searches} calls.
+"""
+
+EXTRACT_SKILLS_SYSTEM = """\
+You extract skills from job postings. For each posting, list the concrete skills its text explicitly names:
+tools, languages, platforms, methods and domain skills.
+- Use short canonical names (e.g. "PostgreSQL", "Excel", "Stakeholder Management").
+- Do not infer skills that are not written.
+- At most 10 skills per posting.
+- Return one item per posting_id given, with an empty list if none are named.
+- Only use the posting_ids provided.
 """

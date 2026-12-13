@@ -9,9 +9,9 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 from scout.config import Settings
 from scout.graph import build_graph, make_checkpointer
-from scout.nodes import intake, search
+from scout.nodes import analysis, intake, search
 from scout.nodes.search import collect_postings, fetch_postings, plan_search
-from scout.schemas import ParsedRequest, Posting, SearchPlan
+from scout.schemas import BatchSkills, ParsedRequest, Posting, SearchPlan
 from scout.tools import sources
 from scout.tools.sources import SourceUnavailable
 
@@ -26,6 +26,7 @@ def test_settings(monkeypatch: pytest.MonkeyPatch) -> Settings:
     settings = Settings(_env_file=None)
     monkeypatch.setattr(search, "get_settings", lambda: settings)
     monkeypatch.setattr(intake, "get_settings", lambda: settings)
+    monkeypatch.setattr(analysis, "get_settings", lambda: settings)
     return settings
 
 
@@ -118,6 +119,7 @@ def run_graph(monkeypatch: pytest.MonkeyPatch, batches: list[int]) -> dict:
     monkeypatch.setattr(search, "_call_fetcher", fake_fetcher)
     monkeypatch.setattr(sources, "fetch_adzuna", fake_adzuna)
     monkeypatch.setattr(sources, "fetch_jooble", fake_jooble)
+    monkeypatch.setattr(analysis, "_call_extractor", lambda messages: BatchSkills(items=[]))
 
     graph = build_graph(make_checkpointer())
     return graph.invoke(
@@ -144,3 +146,23 @@ def test_graph_gives_up_with_limited_data_warning(monkeypatch: pytest.MonkeyPatc
     assert final["fetch_attempts"] == 3
     assert len(final["postings"]) < 25
     assert any("brief is based on limited data" in w for w in final["warnings"])
+
+
+def test_collect_postings_uses_largest_max_days_old_of_current_attempt() -> None:
+    call = tool_call(1)
+    call["args"]["max_days_old"] = 90
+    old = posting("adzuna-old", company="Old Co", created=RECENT - timedelta(days=60))
+    state = {
+        "request": REQUEST,
+        "plan": PLAN,
+        "postings": [],
+        "fetch_attempts": 0,
+        "messages": [
+            AIMessage(content="", tool_calls=[call]),
+            ToolMessage(content="{}", artifact=[old.model_dump(mode="json")], tool_call_id="call-1"),
+        ],
+    }
+
+    result = collect_postings(state)
+
+    assert [p.id for p in result["postings"]] == ["adzuna-old"]

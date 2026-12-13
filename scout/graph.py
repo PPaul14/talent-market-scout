@@ -11,14 +11,9 @@ from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel
 
 from scout import schemas
+from scout.nodes.analysis import aggregate, extract_skills, route_after_collect
 from scout.nodes.intake import clarify, parse_request, route_after_parse
-from scout.nodes.search import (
-    collect_postings,
-    fetch_postings,
-    plan_search,
-    route_after_collect,
-    route_after_fetch,
-)
+from scout.nodes.search import collect_postings, fetch_postings, plan_search, route_after_fetch
 from scout.state import ScoutState
 from scout.tools.search import search_jobs
 
@@ -33,11 +28,6 @@ def make_checkpointer() -> MemorySaver:
     return MemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=allowed))
 
 
-def extract_skills(state: ScoutState) -> dict:
-    """Placeholder; extracts skills in a later step."""
-    return {}
-
-
 def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
     """Build and compile the scout graph."""
     builder = StateGraph(ScoutState)
@@ -48,6 +38,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     builder.add_node("tools", ToolNode([search_jobs]))
     builder.add_node("collect_postings", collect_postings)
     builder.add_node("extract_skills", extract_skills)
+    builder.add_node("aggregate", aggregate)
 
     builder.add_edge(START, "parse_request")
     builder.add_conditional_edges(
@@ -66,9 +57,10 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     builder.add_conditional_edges(
         "collect_postings",
         route_after_collect,
-        {"fetch_postings": "fetch_postings", "extract_skills": "extract_skills"},
+        {"fetch_postings": "fetch_postings", "extract_skills": "extract_skills", "aggregate": "aggregate"},
     )
-    builder.add_edge("extract_skills", END)
+    builder.add_edge("extract_skills", "aggregate")
+    builder.add_edge("aggregate", END)
 
     return builder.compile(checkpointer=checkpointer or make_checkpointer())
 

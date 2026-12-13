@@ -17,7 +17,8 @@ def main(argv: list[str]) -> None:
         raise SystemExit(2)
 
     graph = build_graph()
-    config = {"configurable": {"thread_id": str(uuid.uuid4())}}
+    # max_concurrency caps parallel skill-extraction batches (Gemini free tier: 15 requests/minute).
+    config = {"configurable": {"thread_id": str(uuid.uuid4())}, "max_concurrency": 3}
     result = graph.invoke({"raw_request": " ".join(argv), "clarify_rounds": 0}, config)
 
     while "__interrupt__" in result:
@@ -46,6 +47,8 @@ def main(argv: list[str]) -> None:
         print(f"  - {posting.title}")
     print("\nWarnings:")
     print(json.dumps(result.get("warnings", []), indent=2))
+    print("\nStats:")
+    print(json.dumps(result.get("stats", {}), indent=2, default=str))
 
 
 if __name__ == "__main__":

@@ -138,6 +138,18 @@ def _new_tool_messages(messages: list[BaseMessage]) -> list[ToolMessage]:
     return [m for m in messages[last_ai + 1 :] if isinstance(m, ToolMessage)]
 
 
+def _max_days_old(messages: list[BaseMessage], plan: SearchPlan) -> int:
+    """Largest max_days_old among the plan and the current attempt's search_jobs calls."""
+    last_ai = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
+    days = [plan.max_days_old]
+    for call in last_ai.tool_calls if last_ai else []:
+        try:
+            days.append(int(call["args"].get("max_days_old", 30)))
+        except (TypeError, ValueError):
+            continue
+    return max(days)
+
+
 def _tool_errors(message: ToolMessage) -> list[str]:
     """Source errors reported in a search_jobs result."""
     try:
@@ -170,10 +182,11 @@ def collect_postings(state: ScoutState) -> dict:
 
     postings = _dedupe(list(state.get("postings", [])) + new)
 
-    cutoff = datetime.now(timezone.utc) - timedelta(days=plan.max_days_old)
+    max_days = _max_days_old(state.get("messages", []), plan)
+    cutoff = datetime.now(timezone.utc) - timedelta(days=max_days)
     recent = [p for p in postings if _is_recent(p, cutoff)]
     if len(recent) < len(postings):
-        warn(f"Dropped {len(postings) - len(recent)} postings older than {plan.max_days_old} days")
+        warn(f"Dropped {len(postings) - len(recent)} postings older than {max_days} days")
 
     target_words = set().union(*(_title_words(t) for t in [*plan.title_variants, request.role or ""]))
     kept = [p for p in recent if _title_words(p.title) & target_words]
@@ -186,13 +199,3 @@ def collect_postings(state: ScoutState) -> dict:
             f"Only {len(kept)} relevant postings found after {attempts} attempts; brief is based on limited data."
         )
     return {"postings": kept, "fetch_attempts": attempts, "warnings": warnings}
-
-
-def route_after_collect(state: ScoutState) -> Literal["fetch_postings", "extract_skills"]:
-    """Fetch again while there are too few postings and retries remain."""
-    settings = get_settings()
-    if len(state.get("postings", [])) >= settings.min_postings:
-        return "extract_skills"
-    if state.get("fetch_attempts", 0) <= settings.max_fetch_retries:
-        return "fetch_postings"
-    return "extract_skills"
