@@ -1,5 +1,6 @@
 """Skill name normalisation and counting."""
 
+import re
 from collections import Counter
 from collections.abc import Iterable
 
@@ -73,3 +74,32 @@ def count_skills(skill_batches: Iterable[PostingSkills], posting_ids: Iterable[s
         {"skill": skill, "postings": n, "share": round(n / total, 3) if total else 0.0}
         for skill, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
+
+
+# Word forms treated as one stem when checking whether a skill restates the role.
+_STEMS: dict[str, str] = {
+    "analyst": "analy",
+    "analysis": "analy",
+    "analytics": "analy",
+    "engineer": "engineer",
+    "engineering": "engineer",
+    "developer": "develop",
+    "development": "develop",
+    "designer": "design",
+    "design": "design",
+    "manager": "manage",
+    "management": "manage",
+}
+
+
+def _stems(text: str) -> set[str]:
+    """Lowercase word stems of text."""
+    return {_STEMS.get(word, word) for word in re.findall(r"[a-z0-9]+", text.lower())}
+
+
+def restates_role(skill: str, role: str | None) -> bool:
+    """True if every stem of the skill is a stem of the role (e.g. "Data Analysis" for "Data Analyst")."""
+    if not role:
+        return False
+    skill_stems = _stems(skill)
+    return bool(skill_stems) and skill_stems <= _stems(role)

@@ -9,7 +9,7 @@ from langgraph.types import Send
 
 from scout.analysis.demand import demand_stats, market_size
 from scout.analysis.salary import salary_stats
-from scout.analysis.skills import count_skills
+from scout.analysis.skills import count_skills, restates_role
 from scout.config import get_settings
 from scout.llm import structured_llm
 from scout.prompts import EXTRACT_SKILLS_SYSTEM
@@ -63,10 +63,17 @@ def aggregate(state: ScoutState) -> dict:
     request = state.get("request")
     tool_contents = [m.content for m in state.get("messages", []) if isinstance(m, ToolMessage)]
     currency = (request.currency if request else None) or "INR"
+    role = request.role if request else None
+
+    skills = count_skills(state.get("skill_batches", []), [p.id for p in postings])
+    excluded = [s["skill"] for s in skills if restates_role(s["skill"], role)]
+    skills = [s for s in skills if s["skill"] not in excluded]
+
     stats = {
         "demand": demand_stats(postings, datetime.now(timezone.utc)),
         "market_size": market_size(tool_contents),
         "salary": salary_stats(postings, currency),
-        "skills": count_skills(state.get("skill_batches", []), [p.id for p in postings])[:TOP_SKILLS],
+        "skills": skills[:TOP_SKILLS],
     }
-    return {"stats": stats}
+    warnings = [f"Excluded skills that restate the role: {', '.join(excluded)}"] if excluded else []
+    return {"stats": stats, "warnings": warnings}

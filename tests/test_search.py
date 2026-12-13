@@ -26,7 +26,6 @@ def fake_writer(messages: list[BaseMessage]) -> BriefDraft:
         summary="Test summary.",
         insights=[InsightDraft(fact_key=k, statement="Test insight.") for k in ("demand_volume", "demand_recency", "salary")],
         job_title="Test Title",
-        top_skills=[],
         outlook_label="Competitive",
         outlook_reason="Based on demand-side data only.",
     )

@@ -1,6 +1,7 @@
 """Demand statistics: volume, sources, recency, employers and market size."""
 
 import json
+import re
 from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
@@ -8,6 +9,21 @@ from datetime import datetime, timedelta, timezone
 from scout.schemas import Posting
 
 TOP_EMPLOYERS = 10
+_ELLIPSIS = re.compile(r"(?:\.{3}|…)$")
+
+
+def clean_company(name: str) -> str:
+    """Collapse spaces and strip a truncation ellipsis plus a 1-2 character word fragment before it."""
+    name = " ".join(name.split())
+    match = _ELLIPSIS.search(name)
+    if not match:
+        return name
+    base = name[: match.start()]
+    if base and not base[-1].isspace():
+        head, _, fragment = base.rpartition(" ")
+        if head and len(fragment) <= 2:
+            base = head
+    return base.rstrip(" -,&|")
 
 
 def _age_days(posting: Posting, now: datetime) -> float | None:
@@ -32,9 +48,9 @@ def demand_stats(postings: Iterable[Posting], now: datetime) -> dict:
     display: dict[str, str] = {}
     employers: Counter[str] = Counter()
     for posting in postings:
-        if not posting.company or not posting.company.strip():
+        name = clean_company(posting.company or "")
+        if not name:
             continue
-        name = " ".join(posting.company.split())
         key = name.casefold()
         display.setdefault(key, name)
         employers[key] += 1

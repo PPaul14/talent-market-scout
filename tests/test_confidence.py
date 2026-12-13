@@ -88,6 +88,7 @@ def test_build_facts_with_salary() -> None:
     assert facts["demand_volume"]["confidence"] == "High"
     assert facts["demand_recency"]["text"] == "41 of 104 postings (39%) were posted in the last 7 days."
     assert facts["top_employers"]["postings_count"] == 13
+    assert facts["top_employers"]["confidence"] == "Low"
     salary = facts["salary"]
     assert {450_000, 300_000, 600_000, 4.5, 3.0, 6.0, 36, 35} <= set(salary["numbers"])
     assert salary["confidence"] == "High" and salary["postings_count"] == 36

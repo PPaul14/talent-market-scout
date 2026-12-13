@@ -60,7 +60,6 @@ Rules:
 - Use ONLY the facts provided. Refer to each insight by its fact_key.
 - Never introduce numbers that are not in that fact.
 - When a fact's confidence is Low, say plainly that the evidence is thin.
-- Choose top_skills only from the skill facts.
 
 Hiring outlook rubric:
 - Favourable: few employers competing, plenty of candidates, standard pay works.

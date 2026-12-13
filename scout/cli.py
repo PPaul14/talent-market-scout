@@ -65,7 +65,7 @@ def main(argv: list[str]) -> None:
         print("\nStats:")
         print(json.dumps(result.get("stats", {}), indent=2, default=str))
 
-    markdown = brief_to_markdown(result["brief"], result["request"])
+    markdown = brief_to_markdown(result["brief"], result["request"], result.get("stats"))
     folder = save_run(result, markdown)
     print()
     print(markdown)

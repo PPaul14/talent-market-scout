@@ -101,14 +101,15 @@ def _demand_facts(stats: dict) -> list[dict]:
     top = demand["top_employers"][:TOP_EMPLOYER_FACTS]
     if top:
         names = ", ".join(f"{e['company']} ({e['postings']})" for e in top)
+        employer_postings = sum(e["postings"] for e in top)
         facts.append(
             _fact(
                 "top_employers",
                 "employers",
                 f"Employers with the most postings: {names}.",
                 [len(top), *(e["postings"] for e in top)],
-                sum(e["postings"] for e in top),
-                confidence,
+                employer_postings,
+                demand_confidence(employer_postings),
             )
         )
     return facts

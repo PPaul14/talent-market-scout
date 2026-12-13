@@ -1,13 +1,14 @@
-"""Brief node: the LLM writes from code-built facts; code checks numbers and fills the rest."""
+"""Brief node: the LLM writes from code-built facts; code checks its text and fills the rest."""
 
 import json
 import re
 from collections import Counter
+from typing import Literal
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 from scout.analysis.confidence import build_facts
-from scout.analysis.skills import normalize_skill
+from scout.config import get_settings
 from scout.llm import structured_llm
 from scout.prompts import WRITE_BRIEF_SYSTEM
 from scout.schemas import (
@@ -23,7 +24,13 @@ from scout.schemas import (
 from scout.state import ScoutState
 
 MIN_INSIGHTS = 3
+FALLBACK_INSIGHTS = 5
 TOP_SKILLS = 5
+# Recent-share and volume needed for the rule-based "Competitive" outlook.
+COMPETITIVE_RECENT_SHARE = 0.3
+COMPETITIVE_MIN_POSTINGS = 50
+ALLOWED_SYMBOLS = frozenset(" .,;:%()'\"-/&+₹$£€—–")
+WRITER_FAILED = "Brief writer failed; brief assembled from computed facts without the LLM."
 _NUMBER = re.compile(r"\d{1,3}(?:,\d{2,3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 
 
@@ -40,6 +47,11 @@ def numbers_in(text: str) -> list[float]:
 def _supported(statement: str, allowed: list[float]) -> bool:
     """True if every number in statement is one of allowed."""
     return all(any(abs(n - a) < 1e-6 for a in allowed) for n in numbers_in(statement))
+
+
+def is_plain_text(text: str) -> bool:
+    """True if text has only letters, ASCII digits, spaces, basic punctuation and currency symbols."""
+    return all(c.isalpha() or c in "0123456789" or c in ALLOWED_SYMBOLS for c in text)
 
 
 def _run_notes(state: ScoutState, warnings: list[str]) -> RunNotes:
@@ -77,18 +89,21 @@ def _empty_brief(state: ScoutState) -> MarketBrief:
     )
 
 
+def _fact_insight(fact: dict, statement: str | None = None) -> Insight:
+    """Insight whose confidence and count come from the fact."""
+    return Insight(
+        statement=statement or fact["text"],
+        confidence=fact["confidence"],
+        postings_count=fact["postings_count"],
+    )
+
+
 def _insights(draft: BriefDraft, facts: list[dict]) -> tuple[list[Insight], list[str]]:
     """Insights from the draft, checked against facts, topped up to MIN_INSIGHTS."""
     by_key = {fact["key"]: fact for fact in facts}
     insights: list[Insight] = []
     used: set[str] = set()
     warnings: list[str] = []
-
-    def add(fact: dict, statement: str) -> None:
-        used.add(fact["key"])
-        insights.append(
-            Insight(statement=statement, confidence=fact["confidence"], postings_count=fact["postings_count"])
-        )
 
     for item in draft.insights:
         fact = by_key.get(item.fact_key)
@@ -98,31 +113,48 @@ def _insights(draft: BriefDraft, facts: list[dict]) -> tuple[list[Insight], list
         if not _supported(statement, fact["numbers"]):
             statement = fact["text"]
             warnings.append(f"Replaced insight '{item.fact_key}': unsupported number")
-        add(fact, statement)
+        elif not is_plain_text(statement):
+            statement = fact["text"]
+            warnings.append(f"Replaced insight '{item.fact_key}': unsupported characters")
+        used.add(item.fact_key)
+        insights.append(_fact_insight(fact, statement))
 
     top_skill = next((f["key"] for f in facts if f["kind"] == "skill"), None)
     for key in ("demand_volume", "salary", "salary_missing", top_skill):
         if len(insights) >= MIN_INSIGHTS:
             break
         if key in by_key and key not in used:
-            add(by_key[key], by_key[key]["text"])
+            used.add(key)
+            insights.append(_fact_insight(by_key[key]))
     return insights, warnings
 
 
-def _top_skills(draft_skills: list[str], stats_skills: list[dict]) -> list[str]:
-    """Draft skills that appear in stats, topped up from stats to TOP_SKILLS."""
-    known = {item["skill"].lower(): item["skill"] for item in stats_skills}
-    chosen: list[str] = []
-    for name in draft_skills:
-        canonical = known.get((normalize_skill(name) or "").lower())
-        if canonical and canonical not in chosen:
-            chosen.append(canonical)
-    for item in stats_skills:
-        if len(chosen) >= TOP_SKILLS:
-            break
-        if item["skill"] not in chosen:
-            chosen.append(item["skill"])
-    return chosen[:TOP_SKILLS]
+def _fallback_summary(facts: list[dict]) -> str:
+    """Summary from the volume, recency and salary fact texts."""
+    by_key = {fact["key"]: fact for fact in facts}
+    keys = ("demand_volume", "demand_recency", "salary", "salary_missing")
+    return " ".join(by_key[key]["text"] for key in keys if key in by_key)
+
+
+def _fallback_reason(stats: dict) -> str:
+    """Outlook reason from demand figures."""
+    n = stats["demand"]["n_postings"]
+    recent = stats["demand"]["recency"]["last_7_days"]
+    return (
+        f"Based on {n} postings, {recent} of them from the last 7 days; demand-side data only, "
+        "since candidate supply is not measured."
+    )
+
+
+def _rule_outlook(stats: dict) -> Literal["Favourable", "Competitive", "Hard to fill"]:
+    """Outlook label from volume and recency when the LLM is unavailable."""
+    n = stats["demand"]["n_postings"]
+    recent_share = stats["demand"]["recency"]["last_7_days"] / n if n else 0.0
+    if recent_share >= COMPETITIVE_RECENT_SHARE and n >= COMPETITIVE_MIN_POSTINGS:
+        return "Competitive"
+    if n < get_settings().min_postings:
+        return "Hard to fill"
+    return "Favourable"
 
 
 def _salary_band(salary: dict, currency: str) -> SalaryBand | None:
@@ -130,6 +162,33 @@ def _salary_band(salary: dict, currency: str) -> SalaryBand | None:
     if salary["median"] is None:
         return None
     return SalaryBand(currency=currency, period="year", low=salary["p25"], median=salary["median"], high=salary["p75"])
+
+
+def _recommendations(state: ScoutState, job_title: str) -> Recommendations:
+    """Recommendations; salary band and top skills come from stats."""
+    stats = state["stats"]
+    currency = state["request"].currency or stats["salary"]["currency"]
+    return Recommendations(
+        job_title=job_title,
+        salary_band=_salary_band(stats["salary"], currency),
+        top_skills=[item["skill"] for item in stats["skills"][:TOP_SKILLS]],
+    )
+
+
+def _fallback_brief(state: ScoutState, facts: list[dict]) -> MarketBrief:
+    """Whole brief built from facts, for when the writer fails."""
+    stats = state["stats"]
+    request: ParsedRequest = state["request"]
+    return MarketBrief(
+        summary=_fallback_summary(facts),
+        insights=[_fact_insight(fact) for fact in facts[:FALLBACK_INSIGHTS]],
+        recommendations=_recommendations(state, request.role or "Unknown role"),
+        hiring_outlook=HiringOutlook(
+            label=_rule_outlook(stats),
+            reason="Rule-based outlook (brief writer unavailable); based on demand-side data only.",
+        ),
+        run_notes=_run_notes(state, [WRITER_FAILED]),
+    )
 
 
 def write_brief(state: ScoutState) -> dict:
@@ -146,18 +205,26 @@ def write_brief(state: ScoutState) -> dict:
         "facts": facts,
     }
     messages = [SystemMessage(WRITE_BRIEF_SYSTEM), HumanMessage(json.dumps(payload))]
-    draft = _call_writer(messages)
+    try:
+        draft = _call_writer(messages)
+    except Exception:
+        return {"brief": _fallback_brief(state, facts), "warnings": [WRITER_FAILED]}
 
     insights, warnings = _insights(draft, facts)
+    summary = draft.summary
+    if not is_plain_text(summary):
+        summary = _fallback_summary(facts)
+        warnings.append("Replaced summary: unsupported characters")
+    reason = draft.outlook_reason
+    if not is_plain_text(reason):
+        reason = _fallback_reason(stats)
+        warnings.append("Replaced outlook reason: unsupported characters")
+
     brief = MarketBrief(
-        summary=draft.summary,
+        summary=summary,
         insights=insights,
-        recommendations=Recommendations(
-            job_title=draft.job_title,
-            salary_band=_salary_band(stats["salary"], request.currency or stats["salary"]["currency"]),
-            top_skills=_top_skills(draft.top_skills, stats["skills"]),
-        ),
-        hiring_outlook=HiringOutlook(label=draft.outlook_label, reason=draft.outlook_reason),
+        recommendations=_recommendations(state, draft.job_title),
+        hiring_outlook=HiringOutlook(label=draft.outlook_label, reason=reason),
         run_notes=_run_notes(state, warnings),
     )
     return {"brief": brief, "warnings": warnings}

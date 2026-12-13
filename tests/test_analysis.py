@@ -25,7 +25,6 @@ def fake_writer(messages: list[BaseMessage]) -> BriefDraft:
         summary="Test summary.",
         insights=[InsightDraft(fact_key=k, statement="Test insight.") for k in ("demand_volume", "demand_recency", "salary")],
         job_title="Test Title",
-        top_skills=[],
         outlook_label="Competitive",
         outlook_reason="Based on demand-side data only.",
     )
@@ -136,3 +135,20 @@ def test_full_graph_with_95_postings(monkeypatch: pytest.MonkeyPatch) -> None:
     assert stats["salary"]["median"] == 700_000
     assert final["brief"].summary == "Test summary."
     assert len(final["brief"].insights) == 3
+
+
+def test_aggregate_excludes_skills_that_restate_the_role() -> None:
+    state = {
+        "request": REQUEST,
+        "postings": postings(2),
+        "skill_batches": [
+            PostingSkills(posting_id="adzuna-0", skills=["Data Analysis", "SQL"]),
+            PostingSkills(posting_id="adzuna-1", skills=["analytics", "Excel"]),
+        ],
+        "messages": [],
+    }
+
+    out = analysis.aggregate(state)
+
+    assert [s["skill"] for s in out["stats"]["skills"]] == ["Excel", "SQL"]
+    assert out["warnings"] == ["Excluded skills that restate the role: Data Analysis"]

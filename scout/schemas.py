@@ -147,8 +147,13 @@ class BriefDraft(BaseModel):
     """Brief content written by the LLM; numbers and confidence are checked in code."""
 
     summary: str = Field(description="2-3 sentence overview of the market for the role.")
-    insights: list[InsightDraft] = Field(min_length=3, max_length=7, description="3 to 7 insights, each tied to a fact.")
+    insights: list[InsightDraft] = Field(description="3 to 7 insights, each tied to a fact.")
     job_title: str = Field(description="Recommended job title for the posting.")
-    top_skills: list[str] = Field(max_length=5, description="Up to 5 skills to list, chosen from the skill facts.")
     outlook_label: Literal["Favourable", "Competitive", "Hard to fill"] = Field(description="Hiring outlook label.")
     outlook_reason: str = Field(description="One-line reason for the outlook.")
+
+    @field_validator("insights", mode="before")
+    @classmethod
+    def _keep_first_seven(cls, value: object) -> object:
+        """Keep at most the first 7 insights."""
+        return value[:7] if isinstance(value, list) else value

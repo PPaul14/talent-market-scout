@@ -3,7 +3,9 @@
 import json
 from datetime import datetime, timedelta, timezone
 
-from scout.analysis.demand import demand_stats, market_size
+import pytest
+
+from scout.analysis.demand import clean_company, demand_stats, market_size
 from scout.schemas import Posting
 
 NOW = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
@@ -58,3 +60,23 @@ def test_market_size_takes_max_per_source() -> None:
     ]
 
     assert market_size(contents) == {"adzuna": 300, "jooble": 50}
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Tata Consultancy Se...", "Tata Consultancy"),
+        ("Acme Analytics Pvt…", "Acme Analytics Pvt"),
+        ("Globex ...", "Globex"),
+        ("AB...", "AB"),
+        ("  Initech   Ltd ", "Initech Ltd"),
+    ],
+)
+def test_clean_company(raw: str, expected: str) -> None:
+    assert clean_company(raw) == expected
+
+
+def test_truncated_names_group_with_full_names() -> None:
+    postings = [posting("1", company="Tata Consultancy"), posting("2", company="Tata Consultancy Se...")]
+
+    assert demand_stats(postings, NOW)["top_employers"] == [{"company": "Tata Consultancy", "postings": 2}]
