@@ -2,38 +2,14 @@
 
 import argparse
 import json
-import re
 import sys
 import uuid
-from datetime import datetime
-from pathlib import Path
 
 from langgraph.types import Command
 
-from scout.config import PROJECT_ROOT
 from scout.graph import build_graph
+from scout.output import save_run
 from scout.render import brief_to_markdown
-
-RUNS_DIR = PROJECT_ROOT / "runs"
-
-
-def _slug(text: str) -> str:
-    """Lowercase, hyphen-separated, at most 60 characters."""
-    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "brief"
-
-
-def save_run(result: dict, markdown: str) -> Path:
-    """Write brief.json, brief.md and clarifications.json to a new runs/ folder."""
-    request = result["request"]
-    label = " ".join(part for part in (request.role, request.location) if part)
-    name = f"{datetime.now():%Y%m%d-%H%M%S}_{_slug(label)}"
-    folder = RUNS_DIR / name
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "brief.json").write_text(result["brief"].model_dump_json(indent=2), encoding="utf-8")
-    (folder / "brief.md").write_text(markdown, encoding="utf-8")
-    clarifications = {"questions_and_answers": result.get("qa_log", [])}
-    (folder / "clarifications.json").write_text(json.dumps(clarifications, indent=2), encoding="utf-8")
-    return folder
 
 
 def main(argv: list[str]) -> None:
@@ -66,7 +42,7 @@ def main(argv: list[str]) -> None:
         print(json.dumps(result.get("stats", {}), indent=2, default=str))
 
     markdown = brief_to_markdown(result["brief"], result["request"], result.get("stats"))
-    folder = save_run(result, markdown)
+    folder = save_run(result)
     print()
     print(markdown)
     print(f"Saved to: {folder}")

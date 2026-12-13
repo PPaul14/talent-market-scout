@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talent Market Scout</title>
+<style>
+  :root {
+    --text: #1f2328; --muted: #59636e; --border: #d1d9e0; --bg: #f6f8fa; --card: #ffffff;
+    --accent: #0969da; --green: #1a7f37; --green-bg: #dafbe1; --amber: #9a6700; --amber-bg: #fff8c5;
+    --grey: #59636e; --grey-bg: #eaeef2; --red: #cf222e; --red-bg: #ffebe9;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  h3 { font-size: 15px; margin: 20px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .subtitle { color: var(--muted); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+  textarea, input[type=text] {
+    width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+  }
+  textarea { min-height: 80px; resize: vertical; }
+  textarea:focus, input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  label { display: block; font-weight: 600; margin: 12px 0 6px; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  button, .button {
+    font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--card); color: var(--text); text-decoration: none;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .55; cursor: not-allowed; }
+  .status { color: var(--muted); font-style: italic; }
+  .error { background: var(--red-bg); color: var(--red); border: 1px solid var(--red); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  .hidden { display: none; }
+  ul.insights { list-style: none; padding: 0; margin: 0; }
+  ul.insights li { padding: 10px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: baseline; }
+  ul.insights li:last-child { border-bottom: none; }
+  .badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.High { color: var(--green); background: var(--green-bg); }
+  .badge.Medium { color: var(--amber); background: var(--amber-bg); }
+  .badge.Low { color: var(--grey); background: var(--grey-bg); }
+  .count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--grey-bg); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+  dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 16px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; }
+  .outlook-label { font-weight: 700; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details ul { margin: 4px 0 12px; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Talent Market Scout</h1>
+  <p class="subtitle">Describe the role you are hiring for and where, and get a talent market brief from live job postings.</p>
+
+  <div id="error" class="error hidden" role="alert"></div>
+
+  <section id="start" class="card">
+    <label for="request">Hiring request</label>
+    <textarea id="request" maxlength="300" placeholder="e.g. Data Analyst, Bangalore"></textarea>
+    <div class="actions"><button id="run" class="primary" type="button">Run</button></div>
+  </section>
+
+  <p id="status" class="status hidden"></p>
+
+  <section id="questions" class="card hidden"></section>
+
+  <section id="result" class="hidden"></section>
+</main>
+
+<script>
+  "use strict";
+  const BUSY_TEXT = "Searching job boards and analysing postings… this can take up to a minute.";
+  const SYMBOLS = { INR: "₹", USD: "$", GBP: "£", EUR: "€" };
+  const $ = (id) => document.getElementById(id);
+  let threadId = null;
+
+  /** Create an element; text is always set with textContent. */
+  function el(tag, { cls, text, attrs } = {}, children = []) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, value);
+    for (const child of children) node.append(child);
+    return node;
+  }
+
+  function show(id, visible) { $(id).classList.toggle("hidden", !visible); }
+
+  function setBusy(busy) {
+    $("run").disabled = busy;
+    $("status").textContent = busy ? BUSY_TEXT : "";
+    show("status", busy);
+    for (const button of $("questions").querySelectorAll("button")) button.disabled = busy;
+  }
+
+  function showError(message) {
+    $("error").textContent = message;
+    show("error", true);
+  }
+
+  function errorMessage(data, status) {
+    if (data && typeof data.detail === "string") return data.detail;
+    if (data && Array.isArray(data.detail)) return data.detail.map((d) => d.msg).join("; ");
+    return `Request failed (HTTP ${status}).`;
+  }
+
+  async function post(path, body) {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    let data = null;
+    try { data = await response.json(); } catch (e) { data = null; }
+    if (!response.ok) throw new Error(errorMessage(data, response.status));
+    return data;
+  }
+
+  async function call(path, body) {
+    show("error", false);
+    setBusy(true);
+    try {
+      handle(await post(path, body));
+    } catch (err) {
+      showError(err.message || "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handle(data) {
+    threadId = data.thread_id;
+    if (data.status === "needs_input") renderQuestions(data);
+    else renderBrief(data.brief);
+  }
+
+  function renderQuestions(data) {
+    const inputs = data.questions.map((question, i) =>
+      el("input", { attrs: { type: "text", id: `answer-${i}`, autocomplete: "off" } }));
+    const fields = data.questions.flatMap((question, i) =>
+      [el("label", { text: question, attrs: { for: `answer-${i}` } }), inputs[i]]);
+    const send = el("button", { cls: "primary", text: "Send answers", attrs: { type: "button" } });
+    send.addEventListener("click", () =>
+      call(`/api/runs/${encodeURIComponent(threadId)}/resume`, { answers: inputs.map((input) => input.value) }));
+    $("questions").replaceChildren(
+      el("h2", { text: `The agent needs a bit more detail (round ${data.round})` }),
+      ...fields,
+      el("div", { cls: "actions" }, [send]),
+    );
+    show("questions", true);
+    if (inputs.length) inputs[0].focus();
+  }
+
+  function money(value, currency) {
+    const amount = Math.round(value).toLocaleString("en-US");
+    return SYMBOLS[currency] ? `${SYMBOLS[currency]}${amount}` : `${currency} ${amount}`;
+  }
+
+  function lpa(value) { return (value / 100000).toFixed(1); }
+
+  function salaryText(band) {
+    if (!band) return "Not enough disclosed salaries to recommend a band.";
+    let text = `${money(band.low, band.currency)} to ${money(band.high, band.currency)} a ${band.period}` +
+      ` (median ${money(band.median, band.currency)})`;
+    if (band.currency === "INR" && band.period === "year") {
+      text += `; ${lpa(band.low)} to ${lpa(band.high)} LPA, median ${lpa(band.median)} LPA`;
+    }
+    return text;
+  }
+
+  function list(items, empty = "None") {
+    return items.length ? el("ul", {}, items.map((item) => el("li", { text: item }))) : el("p", { text: empty });
+  }
+
+  function downloadJson(brief) {
+    const blob = new Blob([JSON.stringify(brief, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = el("a", { attrs: { href: url, download: "brief.json" } });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function renderBrief(brief) {
+    const rec = brief.recommendations;
+    const notes = brief.run_notes;
+
+    const insights = brief.insights.length
+      ? el("ul", { cls: "insights" }, brief.insights.map((insight) => el("li", {}, [
+          el("span", { cls: `badge ${insight.confidence}`, text: insight.confidence }),
+          el("span", { text: insight.statement }),
+          el("span", { cls: "count", text: `${insight.postings_count} postings` }),
+        ])))
+      : el("p", { text: "No insights: insufficient evidence." });
+
+    const skills = rec.top_skills.length
+      ? el("div", { cls: "chips" }, rec.top_skills.map((skill) => el("span", { cls: "chip", text: skill })))
+      : el("span", { text: "None identified" });
+
+    const qa = notes.questions_asked.map((q, i) => `${q} → ${notes.answers_given[i] ?? ""}`);
+    const sources = Object.entries(notes.sources).map(([name, count]) => `${name} ${count}`).join(", ") || "None";
+
+    const markdownLink = el("a", {
+      cls: "button", text: "Download Markdown",
+      attrs: { href: `/api/runs/${encodeURIComponent(threadId)}/brief.md`, download: "brief.md" },
+    });
+    const jsonButton = el("button", { text: "Download JSON", attrs: { type: "button" } });
+    jsonButton.addEventListener("click", () => downloadJson(brief));
+    const newButton = el("button", { text: "New search", attrs: { type: "button" } });
+    newButton.addEventListener("click", reset);
+
+    $("result").replaceChildren(
+      el("div", { cls: "card" }, [el("h2", { text: "Summary" }), el("p", { text: brief.summary })]),
+      el("div", { cls: "card" }, [el("h2", { text: "Insights" }), insights]),
+      el("div", { cls: "card" }, [
+        el("h2", { text: "Recommendations" }),
+        el("dl", {}, [
+          el("dt", { text: "Job title" }), el("dd", { text: rec.job_title }),
+          el("dt", { text: "Salary band" }), el("dd", { text: salaryText(rec.salary_band) }),
+          el("dt", { text: "Top skills" }), el("dd", {}, [skills]),
+        ]),
+      ]),
+      el("div", { cls: "card" }, [
+        el("h2", { text: "Hiring outlook" }),
+        el("p", {}, [
+          el("span", { cls: "outlook-label", text: brief.hiring_outlook.label }),
+          document.createTextNode(` — ${brief.hiring_outlook.reason}`),
+        ]),
+      ]),
+      el("div", { cls: "card" }, [
+        el("details", {}, [
+          el("summary", { text: "Run notes" }),
+          el("h3", { text: "Questions and answers" }), list(qa),
+          el("h3", { text: "Postings analysed" }), el("p", { text: notes.postings_analysed }),
+          el("h3", { text: "Sources" }), el("p", { text: sources }),
+          el("h3", { text: "Assumptions" }), list(notes.assumptions),
+          el("h3", { text: "Warnings" }), list(notes.warnings),
+        ]),
+      ]),
+      el("div", { cls: "actions" }, [markdownLink, jsonButton, newButton]),
+    );
+    show("questions", false);
+    show("start", false);
+    show("result", true);
+  }
+
+  function reset() {
+    threadId = null;
+    $("request").value = "";
+    $("questions").replaceChildren();
+    $("result").replaceChildren();
+    show("questions", false);
+    show("result", false);
+    show("error", false);
+    show("start", true);
+    setBusy(false);
+    $("request").focus();
+  }
+
+  $("run").addEventListener("click", () => {
+    const text = $("request").value.trim();
+    if (!text) { showError("Please describe the role and location."); return; }
+    $("questions").replaceChildren();
+    show("questions", false);
+    call("/api/runs", { request: text });
+  });
+</script>
+</body>
+</html>
