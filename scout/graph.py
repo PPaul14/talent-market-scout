@@ -1,0 +1,52 @@
+"""LangGraph wiring for the scout agent."""
+
+import inspect
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+from pydantic import BaseModel
+
+from scout import schemas
+from scout.nodes.intake import clarify, parse_request, route_after_parse
+from scout.state import ScoutState
+
+
+def make_checkpointer() -> MemorySaver:
+    """Return a MemorySaver whose serializer allows every model in scout.schemas."""
+    allowed = [
+        (cls.__module__, name)
+        for name, cls in inspect.getmembers(schemas, inspect.isclass)
+        if issubclass(cls, BaseModel) and cls.__module__ == schemas.__name__
+    ]
+    return MemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=allowed))
+
+
+def plan_search(state: ScoutState) -> dict:
+    """Placeholder; builds the search plan in a later step."""
+    return {}
+
+
+def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
+    """Build and compile the scout graph."""
+    builder = StateGraph(ScoutState)
+    builder.add_node("parse_request", parse_request)
+    builder.add_node("clarify", clarify)
+    builder.add_node("plan_search", plan_search)
+
+    builder.add_edge(START, "parse_request")
+    builder.add_conditional_edges(
+        "parse_request",
+        route_after_parse,
+        {"clarify": "clarify", "plan_search": "plan_search"},
+    )
+    builder.add_edge("clarify", "parse_request")
+    builder.add_edge("plan_search", END)
+
+    return builder.compile(checkpointer=checkpointer or make_checkpointer())
+
+
+if __name__ == "__main__":
+    print(build_graph().get_graph().draw_mermaid())

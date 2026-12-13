@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ParsedRequest(BaseModel):
@@ -31,6 +31,14 @@ class ParsedRequest(BaseModel):
     assumptions: list[str] = Field(
         default_factory=list, description="Assumptions made to fill gaps in the request."
     )
+
+    @field_validator("clarifying_questions", mode="before")
+    @classmethod
+    def _keep_first_three(cls, value: object) -> object:
+        """Drop empty questions and keep at most the first 3."""
+        if isinstance(value, list):
+            return [q for q in value if isinstance(q, str) and q.strip()][:3]
+        return value
 
 
 class SearchPlan(BaseModel):
