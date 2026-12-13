@@ -1,9 +1,10 @@
-"""Command-line entry point: python -m scout.cli "Engineer, Texas" [--debug]."""
+"""Command-line entry point: python -m scout.cli "Engineer, Texas" [--debug] [--save-to PATH]."""
 
 import argparse
 import json
 import sys
 import uuid
+from pathlib import Path
 
 from langgraph.types import Command
 
@@ -17,6 +18,7 @@ def main(argv: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="python -m scout.cli")
     parser.add_argument("request", nargs="+", help='Hiring request, e.g. "Data Analyst, Pune"')
     parser.add_argument("--debug", action="store_true", help="Also print the search plan and stats.")
+    parser.add_argument("--save-to", type=Path, metavar="PATH", help="Folder for the run files (default: a new runs/ folder).")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
 
@@ -42,7 +44,7 @@ def main(argv: list[str]) -> None:
         print(json.dumps(result.get("stats", {}), indent=2, default=str))
 
     markdown = brief_to_markdown(result["brief"], result["request"], result.get("stats"))
-    folder = save_run(result)
+    folder = save_run(result, args.save_to)
     print()
     print(markdown)
     print(f"Saved to: {folder}")

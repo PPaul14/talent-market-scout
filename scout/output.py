@@ -16,11 +16,12 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60] or "brief"
 
 
-def save_run(result: dict) -> Path:
-    """Write brief.json, brief.md and clarifications.json to a new runs/ folder; return the folder."""
+def save_run(result: dict, folder: Path | None = None) -> Path:
+    """Write brief.json, brief.md and clarifications.json to folder (default: a new runs/ folder); return it."""
     request = result["request"]
-    label = " ".join(part for part in (request.role, request.location) if part)
-    folder = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}_{_slug(label)}"
+    if folder is None:
+        label = " ".join(part for part in (request.role, request.location) if part)
+        folder = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M%S}_{_slug(label)}"
     folder.mkdir(parents=True, exist_ok=True)
     markdown = brief_to_markdown(result["brief"], request, result.get("stats"))
     (folder / "brief.json").write_text(result["brief"].model_dump_json(indent=2), encoding="utf-8")
