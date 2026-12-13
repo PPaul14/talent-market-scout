@@ -134,3 +134,21 @@ class MarketBrief(BaseModel):
     recommendations: Recommendations = Field(description="Recommended title, salary and skills.")
     hiring_outlook: HiringOutlook = Field(description="How hard the role is likely to fill.")
     run_notes: RunNotes = Field(description="How the brief was produced.")
+
+
+class InsightDraft(BaseModel):
+    """An insight as written by the LLM, tied to one fact."""
+
+    fact_key: str = Field(description="Key of the fact this insight states.")
+    statement: str = Field(description="One-sentence insight using only that fact's numbers.")
+
+
+class BriefDraft(BaseModel):
+    """Brief content written by the LLM; numbers and confidence are checked in code."""
+
+    summary: str = Field(description="2-3 sentence overview of the market for the role.")
+    insights: list[InsightDraft] = Field(min_length=3, max_length=7, description="3 to 7 insights, each tied to a fact.")
+    job_title: str = Field(description="Recommended job title for the posting.")
+    top_skills: list[str] = Field(max_length=5, description="Up to 5 skills to list, chosen from the skill facts.")
+    outlook_label: Literal["Favourable", "Competitive", "Hard to fill"] = Field(description="Hiring outlook label.")
+    outlook_reason: str = Field(description="One-line reason for the outlook.")

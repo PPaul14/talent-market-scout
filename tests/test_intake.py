@@ -8,9 +8,9 @@ from langgraph.types import Command
 
 from scout.config import get_settings
 from scout.graph import build_graph, make_checkpointer
-from scout.nodes import intake, search
+from scout.nodes import brief, intake, search
 from scout.nodes.intake import parse_request, route_after_parse
-from scout.schemas import ParsedRequest, SearchPlan
+from scout.schemas import BriefDraft, InsightDraft, ParsedRequest, SearchPlan
 
 CLEAR = ParsedRequest(role="Software Engineer", location="Austin", country_code="us", is_clear=True)
 UNCLEAR = ParsedRequest(
@@ -20,6 +20,18 @@ UNCLEAR = ParsedRequest(
     is_clear=False,
     clarifying_questions=["Which kind of engineer?", "Which city in Texas?"],
 )
+
+
+def fake_writer(messages: list[BaseMessage]) -> BriefDraft:
+    """Stand-in for the brief LLM writer."""
+    return BriefDraft(
+        summary="Test summary.",
+        insights=[InsightDraft(fact_key=k, statement="Test insight.") for k in ("demand_volume", "demand_recency", "salary")],
+        job_title="Test Title",
+        top_skills=[],
+        outlook_label="Competitive",
+        outlook_reason="Based on demand-side data only.",
+    )
 
 
 def test_route_clear_goes_to_plan_search() -> None:
@@ -68,6 +80,7 @@ def test_graph_clarify_round_trip(monkeypatch: pytest.MonkeyPatch, caplog: pytes
     plan = SearchPlan(title_variants=["Software Engineer"], location="Austin")
     monkeypatch.setattr(search, "_call_planner", lambda messages: plan)
     monkeypatch.setattr(search, "_call_fetcher", lambda messages: AIMessage(content=""))
+    monkeypatch.setattr(brief, "_call_writer", fake_writer)
     graph = build_graph(make_checkpointer())
     config = {"configurable": {"thread_id": "test-1"}}
 

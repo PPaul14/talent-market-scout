@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from scout import schemas
 from scout.nodes.analysis import aggregate, extract_skills, route_after_collect
+from scout.nodes.brief import write_brief
 from scout.nodes.intake import clarify, parse_request, route_after_parse
 from scout.nodes.search import collect_postings, fetch_postings, plan_search, route_after_fetch
 from scout.state import ScoutState
@@ -39,6 +40,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     builder.add_node("collect_postings", collect_postings)
     builder.add_node("extract_skills", extract_skills)
     builder.add_node("aggregate", aggregate)
+    builder.add_node("write_brief", write_brief)
 
     builder.add_edge(START, "parse_request")
     builder.add_conditional_edges(
@@ -60,7 +62,8 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         {"fetch_postings": "fetch_postings", "extract_skills": "extract_skills", "aggregate": "aggregate"},
     )
     builder.add_edge("extract_skills", "aggregate")
-    builder.add_edge("aggregate", END)
+    builder.add_edge("aggregate", "write_brief")
+    builder.add_edge("write_brief", END)
 
     return builder.compile(checkpointer=checkpointer or make_checkpointer())
 

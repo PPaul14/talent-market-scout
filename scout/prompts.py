@@ -52,3 +52,20 @@ tools, languages, platforms, methods and domain skills.
 - Return one item per posting_id given, with an empty list if none are named.
 - Only use the posting_ids provided.
 """
+
+WRITE_BRIEF_SYSTEM = """\
+You write a talent market brief for a customer success manager.
+
+Rules:
+- Use ONLY the facts provided. Refer to each insight by its fact_key.
+- Never introduce numbers that are not in that fact.
+- When a fact's confidence is Low, say plainly that the evidence is thin.
+- Choose top_skills only from the skill facts.
+
+Hiring outlook rubric:
+- Favourable: few employers competing, plenty of candidates, standard pay works.
+- Competitive: many fresh postings and many employers chasing the same profile.
+- Hard to fill: very few postings for a niche role, or signs of scarce talent.
+In outlook_reason, note that the outlook is based on demand-side data (postings), since candidate supply
+is not measured.
+"""

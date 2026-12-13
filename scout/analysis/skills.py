@@ -38,6 +38,13 @@ ALIASES: dict[str, str] = {
     "node": "Node.js",
     "node.js": "Node.js",
     "nodejs": "Node.js",
+    "data analysis": "Data Analysis",
+    "data analytics": "Data Analysis",
+    "analytics": "Data Analysis",
+    "ms sql": "SQL Server",
+    "sql server": "SQL Server",
+    "ai": "AI",
+    "artificial intelligence": "AI",
 }
 
 

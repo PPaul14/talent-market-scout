@@ -9,14 +9,26 @@ from langgraph.types import Send
 
 from scout.config import Settings
 from scout.graph import build_graph, make_checkpointer
-from scout.nodes import analysis, intake, search
+from scout.nodes import analysis, brief, intake, search
 from scout.nodes.analysis import extract_skills, route_after_collect
-from scout.schemas import BatchSkills, ParsedRequest, Posting, PostingSkills, SearchPlan
+from scout.schemas import BatchSkills, BriefDraft, InsightDraft, ParsedRequest, Posting, PostingSkills, SearchPlan
 from scout.tools import sources
 from scout.tools.sources import SourceUnavailable
 
 REQUEST = ParsedRequest(role="Data Analyst", location="Pune", country_code="in", currency="INR", is_clear=True)
 PLAN = SearchPlan(title_variants=["Data Analyst"], location="Pune")
+
+
+def fake_writer(messages: list[BaseMessage]) -> BriefDraft:
+    """Stand-in for the brief LLM writer."""
+    return BriefDraft(
+        summary="Test summary.",
+        insights=[InsightDraft(fact_key=k, statement="Test insight.") for k in ("demand_volume", "demand_recency", "salary")],
+        job_title="Test Title",
+        top_skills=[],
+        outlook_label="Competitive",
+        outlook_reason="Based on demand-side data only.",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -106,6 +118,7 @@ def test_full_graph_with_95_postings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sources, "fetch_adzuna", lambda *args, **kwargs: (postings(95), 1200))
     monkeypatch.setattr(sources, "fetch_jooble", fake_jooble)
     monkeypatch.setattr(analysis, "_call_extractor", fake_extractor)
+    monkeypatch.setattr(brief, "_call_writer", fake_writer)
 
     final = build_graph(make_checkpointer()).invoke(
         {"raw_request": "Data Analyst, Pune", "clarify_rounds": 0},
@@ -121,3 +134,5 @@ def test_full_graph_with_95_postings(monkeypatch: pytest.MonkeyPatch) -> None:
         {"skill": "SQL", "postings": 95, "share": 1.0},
     ]
     assert stats["salary"]["median"] == 700_000
+    assert final["brief"].summary == "Test summary."
+    assert len(final["brief"].insights) == 3

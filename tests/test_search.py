@@ -9,15 +9,27 @@ from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
 from scout.config import Settings
 from scout.graph import build_graph, make_checkpointer
-from scout.nodes import analysis, intake, search
+from scout.nodes import analysis, brief, intake, search
 from scout.nodes.search import collect_postings, fetch_postings, plan_search
-from scout.schemas import BatchSkills, ParsedRequest, Posting, SearchPlan
+from scout.schemas import BatchSkills, BriefDraft, InsightDraft, ParsedRequest, Posting, SearchPlan
 from scout.tools import sources
 from scout.tools.sources import SourceUnavailable
 
 REQUEST = ParsedRequest(role="Software Engineer", location="Austin", country_code="us", is_clear=True)
 PLAN = SearchPlan(title_variants=["Software Engineer", "Backend Developer"], location="Austin")
 RECENT = datetime.now(timezone.utc) - timedelta(days=2)
+
+
+def fake_writer(messages: list[BaseMessage]) -> BriefDraft:
+    """Stand-in for the brief LLM writer."""
+    return BriefDraft(
+        summary="Test summary.",
+        insights=[InsightDraft(fact_key=k, statement="Test insight.") for k in ("demand_volume", "demand_recency", "salary")],
+        job_title="Test Title",
+        top_skills=[],
+        outlook_label="Competitive",
+        outlook_reason="Based on demand-side data only.",
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -120,6 +132,7 @@ def run_graph(monkeypatch: pytest.MonkeyPatch, batches: list[int]) -> dict:
     monkeypatch.setattr(sources, "fetch_adzuna", fake_adzuna)
     monkeypatch.setattr(sources, "fetch_jooble", fake_jooble)
     monkeypatch.setattr(analysis, "_call_extractor", lambda messages: BatchSkills(items=[]))
+    monkeypatch.setattr(brief, "_call_writer", fake_writer)
 
     graph = build_graph(make_checkpointer())
     return graph.invoke(

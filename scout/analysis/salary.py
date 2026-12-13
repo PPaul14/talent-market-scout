@@ -24,6 +24,7 @@ _PERIOD_PATTERNS: list[tuple[str, str]] = [
     (r"\b(day|daily)\b", "day"),
     (r"\b(hour|hourly|hr)\b", "hour"),
 ]
+CURRENCY_SYMBOLS: dict[str, str] = {"INR": "₹", "USD": "$", "GBP": "£", "EUR": "€"}
 _LAKH_PATTERN = r"\b(lpa|lakhs?|lacs?)\b"
 _NUMBER_PATTERN = r"(\d[\d,]*(?:\.\d+)?)\s*(k\b)?"
 
@@ -105,3 +106,15 @@ def salary_stats(postings: Iterable[Posting], currency: str) -> dict:
         "max": max(values) if values else None,
         **skipped,
     }
+
+
+def to_lpa(value: float) -> float:
+    """Annual INR amount in lakhs per annum, one decimal."""
+    return round(value / LAKH, 1)
+
+
+def format_money(value: float, currency: str) -> str:
+    """Format an amount with its currency symbol (or code) and thousands separators."""
+    symbol = CURRENCY_SYMBOLS.get(currency)
+    amount = f"{round(value):,}"
+    return f"{symbol}{amount}" if symbol else f"{currency} {amount}"
