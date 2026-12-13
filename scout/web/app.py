@@ -6,10 +6,12 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, Response
 from langgraph.types import Command
 from pydantic import BaseModel, StringConstraints
 
+from scout.config import get_settings
 from scout.graph import build_graph
 from scout.output import save_run
 from scout.render import brief_to_markdown
@@ -53,6 +55,7 @@ def _respond(thread_id: str, result: dict) -> dict:
         "thread_id": thread_id,
         "status": "done",
         "brief": result["brief"].model_dump(mode="json"),
+        "stats": jsonable_encoder(result.get("stats", {})),
         "markdown": brief_to_markdown(result["brief"], result["request"], result.get("stats")),
         "saved_to": str(save_run(result)),
     }
@@ -71,6 +74,15 @@ def _run(thread_id: str, graph_input: Any) -> dict:
 def index() -> FileResponse:
     """The single-page UI."""
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/api/health")
+def health() -> dict:
+    """Service status, LLM provider and which job sources are configured (never keys)."""
+    settings = get_settings()
+    adzuna = bool(settings.adzuna_enabled and settings.adzuna_app_id and settings.adzuna_app_key)
+    jooble = sorted(code.lower() for code, key in settings.jooble_keys.items() if key)
+    return {"status": "ok", "llm_provider": settings.llm_provider, "sources": {"adzuna": adzuna, "jooble": jooble}}
 
 
 @app.post("/api/runs")

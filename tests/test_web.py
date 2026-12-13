@@ -13,6 +13,7 @@ from scout.nodes import analysis, brief, intake, search
 from scout.schemas import BatchSkills, BriefDraft, InsightDraft, ParsedRequest, Posting, PostingSkills, SearchPlan
 from scout.tools import sources
 from scout.tools.sources import SourceUnavailable
+from scout.web import app as web_app
 from scout.web.app import app
 
 UNCLEAR = ParsedRequest(
@@ -97,6 +98,9 @@ def test_ambiguous_request_then_resume_to_done(client: TestClient, tmp_path: Pat
     assert result["markdown"].startswith("# Talent market brief: Data Analyst, Bengaluru")
     assert Path(result["saved_to"]).parent == tmp_path / "runs"
     assert (Path(result["saved_to"]) / "brief.md").exists()
+    assert result["stats"]["demand"]["n_postings"] == 30
+    assert result["stats"]["skills"][0] == {"skill": "SQL", "postings": 30, "share": 1.0}
+    assert result["stats"]["market_size"] == {"adzuna": 500}
 
     markdown = client.get(f"/api/runs/{body['thread_id']}/brief.md")
     assert markdown.status_code == 200
@@ -138,3 +142,20 @@ def test_index_page(client: TestClient) -> None:
     response = client.get("/")
     assert response.status_code == 200
     assert "Talent Market Scout" in response.text
+
+
+def test_health_reports_sources_without_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(
+        _env_file=None,
+        llm_provider="groq",
+        adzuna_app_id="adzuna-id-secret",
+        adzuna_app_key="adzuna-key-secret",
+        jooble_keys={"US": "jooble-us-secret", "in": "jooble-in-secret", "gb": ""},
+    )
+    monkeypatch.setattr(web_app, "get_settings", lambda: settings)
+
+    response = TestClient(app).get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "llm_provider": "groq", "sources": {"adzuna": True, "jooble": ["in", "us"]}}
+    assert "secret" not in response.text

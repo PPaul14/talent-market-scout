@@ -4,83 +4,227 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Talent Market Scout</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Source+Sans+3:wght@400;600;700&display=swap">
 <style>
   :root {
-    --text: #1f2328; --muted: #59636e; --border: #d1d9e0; --bg: #f6f8fa; --card: #ffffff;
-    --accent: #0969da; --green: #1a7f37; --green-bg: #dafbe1; --amber: #9a6700; --amber-bg: #fff8c5;
-    --grey: #59636e; --grey-bg: #eaeef2; --red: #cf222e; --red-bg: #ffebe9;
+    --navy: #0D1B2A; --navy-800: #1B2D42; --gold: #C5922A; --gold-dark: #A87A1F; --gold-soft: #FBF5E9;
+    --bg: #F5F7FA; --panel: #FFFFFF; --border: #E2E8F0; --text: #1B2D42; --muted: #5B6B7F;
+    --shadow: 0 1px 2px rgba(13,27,42,0.06), 0 1px 3px rgba(13,27,42,0.04);
+    --high: #047857; --high-bar: #059669; --high-bg: #ECFDF5;
+    --medium: #B45309; --medium-bar: #F59E0B; --medium-bg: #FFFBEB;
+    --low: #475569; --low-bar: #94A3B8; --low-bg: #F1F5F9;
+    --red: #B91C1C; --red-bg: #FEF2F2; --track: #EDF1F6;
+    --serif: "EB Garamond", Georgia, "Times New Roman", serif;
+    --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, "Courier New", monospace;
   }
   * { box-sizing: border-box; }
-  body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 24px; margin: 0 0 4px; }
-  h2 { font-size: 18px; margin: 0 0 12px; }
-  h3 { font-size: 15px; margin: 20px 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .subtitle { color: var(--muted); margin: 0 0 24px; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
-  textarea, input[type=text] {
-    width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
-  }
-  textarea { min-height: 80px; resize: vertical; }
-  textarea:focus, input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  label { display: block; font-weight: 600; margin: 12px 0 6px; }
-  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  button, .button {
-    font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 8px; cursor: pointer;
-    border: 1px solid var(--border); background: var(--card); color: var(--text); text-decoration: none;
-  }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.55 var(--sans); display: flex; flex-direction: column; min-height: 100vh; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding-left: 20px; padding-right: 20px; width: 100%; }
+  h1, h2, h3 { font-family: var(--serif); color: var(--navy); margin: 0; }
+  h2 { font-size: 22px; font-weight: 600; margin-bottom: 12px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .hidden { display: none !important; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+  /* Header */
+  .site-header { background: var(--navy); border-bottom: 4px solid var(--gold); color: #fff; }
+  .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 16px; padding-bottom: 16px; }
+  .brand { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .monogram { width: 48px; height: 48px; flex: none; border: 2px solid var(--gold); border-radius: 50%; display: grid; place-items: center; font: 600 20px var(--serif); color: var(--gold); letter-spacing: .02em; }
+  .brand h1 { color: #fff; font-size: 26px; font-weight: 700; line-height: 1.15; }
+  .brand p { margin: 2px 0 0; color: rgba(255,255,255,.75); font-size: 14px; }
+  .health { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; font: 600 12px var(--mono); letter-spacing: .04em; }
+  .pill.online { background: rgba(5,150,105,.18); color: #A7F3D0; }
+  .pill.offline { background: rgba(185,28,28,.25); color: #FECACA; }
+  .pill.pending { background: rgba(255,255,255,.1); color: rgba(255,255,255,.75); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .source-chip { padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.1); color: rgba(255,255,255,.8); font-size: 12px; }
+  .strip { background: var(--navy-800); color: rgba(255,255,255,.8); font-size: 13px; }
+  .strip .wrap { padding-top: 7px; padding-bottom: 7px; }
+
+  /* Layout */
+  main.wrap { flex: 1; padding-top: 28px; padding-bottom: 48px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); padding: 22px; margin-bottom: 18px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid-2 > .panel { margin-bottom: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 18px; margin-bottom: 18px; }
+  .kpis .panel { margin-bottom: 0; }
+
+  /* Form */
+  label { display: block; font-weight: 600; margin: 0 0 6px; }
+  textarea, input[type=text] { width: 100%; font: inherit; color: var(--text); padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  textarea { min-height: 84px; resize: vertical; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  button, .button { font: 600 15px var(--sans); padding: 9px 18px; border-radius: 8px; cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--navy); text-decoration: none; display: inline-block; transition: background .15s, border-color .15s; }
+  button:hover, .button:hover { background: var(--bg); border-color: #CBD5E1; }
+  button.primary { background: var(--gold); border-color: var(--gold); color: #fff; }
+  button.primary:hover { background: var(--gold-dark); border-color: var(--gold-dark); }
   button:disabled { opacity: .55; cursor: not-allowed; }
-  .status { color: var(--muted); font-style: italic; }
-  .error { background: var(--red-bg); color: var(--red); border: 1px solid var(--red); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
-  .hidden { display: none; }
-  ul.insights { list-style: none; padding: 0; margin: 0; }
-  ul.insights li { padding: 10px 0; border-bottom: 1px solid var(--border); display: flex; gap: 10px; align-items: baseline; }
-  ul.insights li:last-child { border-bottom: none; }
-  .badge { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-  .badge.High { color: var(--green); background: var(--green-bg); }
-  .badge.Medium { color: var(--amber); background: var(--amber-bg); }
-  .badge.Low { color: var(--grey); background: var(--grey-bg); }
-  .count { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 14px; font-size: 14px; color: var(--muted); }
+  .example { font: 400 14px var(--sans); padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--navy-800); }
+  .example:hover { border-color: var(--gold); background: var(--gold-soft); }
+  .error { background: var(--red-bg); color: var(--red); border: 1px solid #FCA5A5; border-radius: 10px; padding: 12px 16px; margin-bottom: 18px; }
+
+  /* Progress */
+  .pulse { animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { box-shadow: var(--shadow); } 50% { box-shadow: 0 0 0 4px rgba(197,146,42,.18), var(--shadow); } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+  .stages { margin: 0 0 12px; padding-left: 22px; }
+  .stages li { padding: 3px 0; }
+  .muted { color: var(--muted); }
+
+  /* Clarify */
+  .clarify { border-left: 4px solid var(--gold); }
+  .clarify-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .round { font: 600 12px var(--mono); color: var(--gold-dark); background: var(--gold-soft); padding: 3px 10px; border-radius: 999px; }
+  .original { margin: 0 0 14px; color: var(--muted); }
+  .original q { color: var(--text); }
+  .question { margin-top: 14px; }
+
+  /* KPI tiles */
+  .kpi-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .kpi-value { font: 600 30px/1.2 var(--mono); color: var(--navy); margin: 6px 0 4px; }
+  .kpi-value.outlook { font: 700 26px/1.2 var(--serif); }
+  .kpi-note { font-size: 13px; color: var(--muted); }
+  .kpi-note div { margin-top: 2px; }
+  .outlook-Favourable { color: var(--high); }
+  .outlook-Competitive { color: var(--medium); }
+  .outlook-Hard-to-fill { color: var(--red); }
+  .conf { display: inline-block; font: 600 11px var(--mono); letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; margin-top: 8px; }
+  .conf-High { color: var(--high); background: var(--high-bg); }
+  .conf-Medium { color: var(--medium); background: var(--medium-bg); }
+  .conf-Low { color: var(--low); background: var(--low-bg); }
+
+  /* Insights */
+  .insights { list-style: none; margin: 0; padding: 0; }
+  .insights li { display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+  .insights li:first-child { border-top: none; padding-top: 0; }
+  .meter { display: grid; grid-template-columns: 72px auto; gap: 4px 10px; align-items: center; justify-items: start; min-width: 170px; }
+  .meter-track { width: 72px; height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 3px; }
+  .fill-High { background: var(--high-bar); width: 100%; }
+  .fill-Medium { background: var(--medium-bar); width: 60%; }
+  .fill-Low { background: var(--low-bar); width: 30%; }
+  .meter-label { font: 600 12px var(--sans); }
+  .text-High { color: var(--high); } .text-Medium { color: var(--medium); } .text-Low { color: var(--low); }
+  .meter .count { grid-column: 1 / -1; font: 12px var(--mono); color: var(--muted); }
+
+  /* Skill bars */
+  .bars { display: grid; grid-template-columns: minmax(90px, max-content) 1fr auto; gap: 8px 12px; align-items: center; }
+  .bar-name { font-size: 14px; overflow-wrap: anywhere; }
+  .bar-track { height: 10px; background: var(--track); border-radius: 0 4px 4px 0; }
+  .bar-fill { height: 100%; background: var(--gold); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bar-row:hover .bar-fill { background: var(--gold-dark); }
+  .bar-value { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+  .employers { list-style: none; margin: 0; padding: 0; }
+  .employers li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 15px; }
+  .employers li:first-child { border-top: none; padding-top: 0; }
+  .employers .mono { color: var(--muted); font-size: 13px; }
+
+  /* Salary range */
+  .range { position: relative; height: 34px; margin: 24px 6px 6px; }
+  .range-track { position: absolute; top: 14px; left: 0; right: 0; height: 6px; background: var(--track); border-radius: 3px; }
+  .range-iqr { position: absolute; top: 10px; height: 14px; background: var(--gold); border-radius: 4px; min-width: 4px; }
+  .range-median { position: absolute; top: 4px; width: 4px; height: 26px; margin-left: -2px; background: var(--navy); border-radius: 2px; box-shadow: 0 0 0 2px #fff; }
+  .range-ends { display: flex; justify-content: space-between; font: 12px var(--mono); color: var(--muted); margin: 0 6px; }
+  .range-stats { display: flex; gap: 24px; flex-wrap: wrap; margin-top: 14px; }
+  .range-stats div { font-size: 13px; color: var(--muted); }
+  .range-stats strong { display: block; font: 600 17px var(--mono); color: var(--navy); }
+  .evidence { margin: 14px 0 0; font-size: 14px; font-style: italic; color: var(--muted); }
+
+  /* Recommendations, notes */
+  dl.rec { display: grid; grid-template-columns: 150px 1fr; gap: 10px 18px; margin: 0; }
+  dl.rec dt { color: var(--muted); font-weight: 600; }
+  dl.rec dd { margin: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { background: var(--grey-bg); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
-  dl { display: grid; grid-template-columns: 140px 1fr; gap: 8px 16px; margin: 0; }
-  dt { color: var(--muted); }
-  dd { margin: 0; }
-  .outlook-label { font-weight: 700; }
-  details summary { cursor: pointer; font-weight: 600; }
-  details ul { margin: 4px 0 12px; padding-left: 20px; }
+  .skill-chip { border: 1px solid var(--gold); color: var(--gold-dark); background: var(--gold-soft); border-radius: 999px; padding: 2px 12px; font-size: 14px; font-weight: 600; }
+  details.panel summary { cursor: pointer; font: 600 20px var(--serif); color: var(--navy); }
+  details.panel h3 { font: 600 13px var(--sans); color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 6px; }
+  details.panel ul { margin: 0; padding-left: 20px; }
+  ul.warnings { list-style: none; padding: 0; }
+  ul.warnings li { background: var(--medium-bg); color: var(--medium); border-left: 3px solid var(--medium-bar); padding: 6px 10px; border-radius: 4px; margin-bottom: 6px; font-size: 14px; }
+
+  /* Footer */
+  .site-footer { background: #fff; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+  .site-footer .wrap { padding-top: 16px; padding-bottom: 16px; }
+
+  @media (max-width: 760px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    dl.rec { grid-template-columns: 1fr; gap: 2px; }
+    dl.rec dd { margin-bottom: 10px; }
+    .insights li { grid-template-columns: 1fr; gap: 8px; }
+  }
+  @media (max-width: 420px) {
+    .wrap { padding-left: 14px; padding-right: 14px; }
+    .panel { padding: 16px; }
+    .brand h1 { font-size: 22px; }
+    .bars { grid-template-columns: minmax(70px, 38%) 1fr auto; gap: 8px; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Talent Market Scout</h1>
-  <p class="subtitle">Describe the role you are hiring for and where, and get a talent market brief from live job postings.</p>
+<header class="site-header">
+  <div class="wrap">
+    <div class="brand">
+      <div class="monogram" aria-hidden="true">TS</div>
+      <div>
+        <h1>Talent Market Scout</h1>
+        <p>Evidence-backed hiring briefs from live job postings</p>
+      </div>
+    </div>
+    <div class="health" id="health" aria-live="polite">
+      <span class="pill pending"><span class="dot"></span>CHECKING</span>
+    </div>
+  </div>
+</header>
+<div class="strip"><div class="wrap">LangGraph agent · asks when unclear · every number traced to postings</div></div>
 
+<main class="wrap">
   <div id="error" class="error hidden" role="alert"></div>
 
-  <section id="start" class="card">
-    <label for="request">Hiring request</label>
+  <section id="start" class="panel">
+    <label for="request">What role are you hiring for, and where?</label>
     <textarea id="request" maxlength="300" placeholder="e.g. Data Analyst, Bangalore"></textarea>
     <div class="actions"><button id="run" class="primary" type="button">Run</button></div>
+    <div class="examples" id="examples"><span>Try:</span></div>
   </section>
 
-  <p id="status" class="status hidden"></p>
+  <section id="progress" class="panel pulse hidden" aria-live="polite">
+    <h2>What the agent is doing</h2>
+    <ol class="stages">
+      <li>Understand request</li>
+      <li>Clarify if needed</li>
+      <li>Plan search</li>
+      <li>Fetch postings</li>
+      <li>Analyse skills &amp; pay</li>
+      <li>Write brief</li>
+    </ol>
+    <p class="muted">Searching job boards and analysing postings… this can take up to a minute. Elapsed: <span id="elapsed" class="mono">0</span> s</p>
+  </section>
 
-  <section id="questions" class="card hidden"></section>
+  <section id="questions" class="panel clarify hidden"></section>
 
   <section id="result" class="hidden"></section>
 </main>
 
+<footer class="site-footer"><div class="wrap">Talent Market Scout · data from Jooble and Adzuna · built with LangGraph</div></footer>
+
 <script>
   "use strict";
-  const BUSY_TEXT = "Searching job boards and analysing postings… this can take up to a minute.";
+  const EXAMPLES = ["Data Analyst, Bangalore", "Engineer, Texas", "Backend Developer, Pune"];
   const SYMBOLS = { INR: "₹", USD: "$", GBP: "£", EUR: "€" };
+  // Same thresholds as scout/analysis/confidence.py salary_confidence.
+  const SALARY_HIGH_DISCLOSED = 30, SALARY_HIGH_SHARE = 0.3, SALARY_MEDIUM_DISCLOSED = 10;
+  const TOP_SKILL_BARS = 10;
   const $ = (id) => document.getElementById(id);
   let threadId = null;
+  let currentRequest = "";
+  let timer = null;
 
   /** Create an element; text is always set with textContent. */
   function el(tag, { cls, text, attrs } = {}, children = []) {
@@ -93,12 +237,54 @@
   }
 
   function show(id, visible) { $(id).classList.toggle("hidden", !visible); }
+  const num = (n) => Number(n).toLocaleString("en-US");
+  const pct = (part, whole) => (whole ? Math.round((100 * part) / whole) : 0);
+  const lpa = (value) => `${(value / 100000).toFixed(1)} LPA`;
+
+  function money(value, currency) {
+    const amount = Math.round(value).toLocaleString("en-US");
+    return SYMBOLS[currency] ? `${SYMBOLS[currency]}${amount}` : `${currency} ${amount}`;
+  }
+
+  function pay(value, currency) { return currency === "INR" ? lpa(value) : money(value, currency); }
+
+  function salaryConfidence(salary) {
+    if (salary.n_disclosed >= SALARY_HIGH_DISCLOSED && salary.disclosure_share >= SALARY_HIGH_SHARE) return "High";
+    return salary.n_disclosed >= SALARY_MEDIUM_DISCLOSED ? "Medium" : "Low";
+  }
+
+  /* ---------- Health ---------- */
+
+  async function loadHealth() {
+    const box = $("health");
+    try {
+      const response = await fetch("/api/health");
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      const chips = [];
+      if (data.sources.adzuna) chips.push("Adzuna");
+      for (const code of data.sources.jooble) chips.push(`Jooble ${code.toUpperCase()}`);
+      box.replaceChildren(
+        el("span", { cls: "pill online" }, [el("span", { cls: "dot" }), document.createTextNode(`ONLINE · ${data.llm_provider}`)]),
+        ...chips.map((name) => el("span", { cls: "source-chip", text: name })),
+      );
+    } catch (err) {
+      box.replaceChildren(el("span", { cls: "pill offline" }, [el("span", { cls: "dot" }), document.createTextNode("UNREACHABLE")]));
+    }
+  }
+
+  /* ---------- Requests ---------- */
 
   function setBusy(busy) {
     $("run").disabled = busy;
-    $("status").textContent = busy ? BUSY_TEXT : "";
-    show("status", busy);
-    for (const button of $("questions").querySelectorAll("button")) button.disabled = busy;
+    for (const button of document.querySelectorAll("#questions button, #examples button")) button.disabled = busy;
+    show("progress", busy);
+    clearInterval(timer);
+    if (busy) {
+      const started = Date.now();
+      $("elapsed").textContent = "0";
+      timer = setInterval(() => { $("elapsed").textContent = String(Math.floor((Date.now() - started) / 1000)); }, 1000);
+    }
   }
 
   function showError(message) {
@@ -139,19 +325,24 @@
   function handle(data) {
     threadId = data.thread_id;
     if (data.status === "needs_input") renderQuestions(data);
-    else renderBrief(data.brief);
+    else renderBrief(data.brief, data.stats || {});
   }
 
+  /* ---------- Clarify ---------- */
+
   function renderQuestions(data) {
-    const inputs = data.questions.map((question, i) =>
-      el("input", { attrs: { type: "text", id: `answer-${i}`, autocomplete: "off" } }));
-    const fields = data.questions.flatMap((question, i) =>
-      [el("label", { text: question, attrs: { for: `answer-${i}` } }), inputs[i]]);
+    const inputs = data.questions.map((q, i) => el("input", { attrs: { type: "text", id: `answer-${i}`, autocomplete: "off" } }));
+    const fields = data.questions.map((question, i) =>
+      el("div", { cls: "question" }, [el("label", { text: question, attrs: { for: `answer-${i}` } }), inputs[i]]));
     const send = el("button", { cls: "primary", text: "Send answers", attrs: { type: "button" } });
     send.addEventListener("click", () =>
       call(`/api/runs/${encodeURIComponent(threadId)}/resume`, { answers: inputs.map((input) => input.value) }));
     $("questions").replaceChildren(
-      el("h2", { text: `The agent needs a bit more detail (round ${data.round})` }),
+      el("div", { cls: "clarify-head" }, [
+        el("h2", { text: "A bit more detail needed" }),
+        el("span", { cls: "round", text: `Round ${data.round}` }),
+      ]),
+      el("p", { cls: "original" }, [document.createTextNode("Your request: "), el("q", { text: currentRequest })]),
       ...fields,
       el("div", { cls: "actions" }, [send]),
     );
@@ -159,25 +350,141 @@
     if (inputs.length) inputs[0].focus();
   }
 
-  function money(value, currency) {
-    const amount = Math.round(value).toLocaleString("en-US");
-    return SYMBOLS[currency] ? `${SYMBOLS[currency]}${amount}` : `${currency} ${amount}`;
+  /* ---------- Brief ---------- */
+
+  function panel(title, children, cls = "panel") {
+    return el("section", { cls }, [el("h2", { text: title }), ...children]);
   }
 
-  function lpa(value) { return (value / 100000).toFixed(1); }
+  function kpiTile(label, value, notes, extra = [], valueCls = "kpi-value") {
+    return el("div", { cls: "panel" }, [
+      el("div", { cls: "kpi-label", text: label }),
+      el("div", { cls: valueCls, text: value }),
+      el("div", { cls: "kpi-note" }, notes.map((line) => el("div", { text: line }))),
+      ...extra,
+    ]);
+  }
 
-  function salaryText(band) {
-    if (!band) return "Not enough disclosed salaries to recommend a band.";
-    let text = `${money(band.low, band.currency)} to ${money(band.high, band.currency)} a ${band.period}` +
-      ` (median ${money(band.median, band.currency)})`;
-    if (band.currency === "INR" && band.period === "year") {
-      text += `; ${lpa(band.low)} to ${lpa(band.high)} LPA, median ${lpa(band.median)} LPA`;
+  function confPill(level) { return el("span", { cls: `conf conf-${level}`, text: `${level.toUpperCase()} CONFIDENCE` }); }
+
+  function kpis(brief, stats) {
+    const demand = stats.demand || { n_postings: 0, recency: { last_7_days: 0 } };
+    const n = demand.n_postings;
+    const sizes = Object.entries(stats.market_size || {})
+      .map(([source, total]) => `of ${num(total)} listed on ${source[0].toUpperCase()}${source.slice(1)}`);
+    const recent = demand.recency.last_7_days;
+    const salary = stats.salary;
+    const salaryTile = salary && salary.median !== null && salary.median !== undefined
+      ? kpiTile("Median salary", pay(salary.median, salary.currency),
+          [`${salary.n_disclosed} of ${salary.n_total} disclose pay`], [confPill(salaryConfidence(salary))])
+      : kpiTile("Median salary", "—",
+          [salary ? `${salary.n_disclosed} of ${salary.n_total} disclose pay` : "No salary data"], [confPill("Low")]);
+    const label = brief.hiring_outlook.label;
+    return el("div", { cls: "kpis" }, [
+      kpiTile("Postings analysed", num(n), sizes),
+      kpiTile("Posted in last 7 days", num(recent), [`${pct(recent, n)}% of analysed postings`]),
+      salaryTile,
+      kpiTile("Hiring outlook", label, ["Demand-side signal"], [], `kpi-value outlook outlook-${label.replace(/ /g, "-")}`),
+    ]);
+  }
+
+  function insightsPanel(insights) {
+    if (!insights.length) return panel("Insights", [el("p", { cls: "muted", text: "No insights: insufficient evidence." })]);
+    return panel("Insights", [el("ul", { cls: "insights" }, insights.map((insight) => el("li", {}, [
+      el("span", { text: insight.statement }),
+      el("div", { cls: "meter", attrs: { title: `${insight.confidence} confidence, ${insight.postings_count} postings` } }, [
+        el("div", { cls: "meter-track" }, [el("div", { cls: `meter-fill fill-${insight.confidence}` })]),
+        el("span", { cls: `meter-label text-${insight.confidence}`, text: insight.confidence }),
+        el("span", { cls: "count", text: `${num(insight.postings_count)} postings` }),
+      ]),
+    ])))]);
+  }
+
+  function skillsPanel(stats) {
+    const skills = (stats.skills || []).slice(0, TOP_SKILL_BARS);
+    const n = stats.demand ? stats.demand.n_postings : 0;
+    if (!skills.length) return panel("Most requested skills", [el("p", { cls: "muted", text: "No skills extracted." })]);
+    const rows = skills.flatMap((s) => {
+      const share = Math.round(s.share * 100);
+      const tip = `${s.skill}: named in ${s.postings} of ${n} postings (${share}%)`;
+      return [
+        el("span", { cls: "bar-name", text: s.skill, attrs: { title: tip } }),
+        el("div", { cls: "bar-track", attrs: { title: tip, role: "img", "aria-label": tip } }, [
+          el("div", { cls: "bar-fill", attrs: { style: `width: ${Math.max(0, Math.min(100, s.share * 100))}%` } }),
+        ]),
+        el("span", { cls: "bar-value", text: `${s.postings} (${share}%)` }),
+      ];
+    });
+    return panel("Most requested skills", [el("div", { cls: "bars" }, rows)]);
+  }
+
+  function employersPanel(stats) {
+    const employers = stats.demand ? stats.demand.top_employers : [];
+    if (!employers.length) return panel("Top employers", [el("p", { cls: "muted", text: "No employer data." })]);
+    return panel("Top employers", [el("ol", { cls: "employers" }, employers.map((e) =>
+      el("li", {}, [el("span", { text: e.company }), el("span", { cls: "mono", text: `${num(e.postings)} postings` })])))]);
+  }
+
+  function salaryPanel(band, salary) {
+    if (!band || !salary || salary.median === null || salary.median === undefined) {
+      return panel("Salary", [el("p", { cls: "muted", text: "Not enough disclosed salaries to report a band." })]);
     }
+    const cur = salary.currency;
+    const lo = salary.min, hi = salary.max;
+    const span = hi - lo || 1;
+    const at = (v) => `${Math.max(0, Math.min(100, ((v - lo) / span) * 100))}%`;
+    const iqrWidth = `${Math.max(0, ((salary.p75 - salary.p25) / span) * 100)}%`;
+    const desc = `Disclosed annual salaries from ${pay(lo, cur)} to ${pay(hi, cur)}; middle half ${pay(salary.p25, cur)} to ${pay(salary.p75, cur)}; median ${pay(salary.median, cur)}.`;
+    const level = salaryConfidence(salary);
+    return panel("Salary", [
+      el("div", { cls: "range", attrs: { role: "img", "aria-label": desc, title: desc } }, [
+        el("div", { cls: "range-track" }),
+        el("div", { cls: "range-iqr", attrs: { style: `left: ${at(salary.p25)}; width: ${iqrWidth}` } }),
+        el("div", { cls: "range-median", attrs: { style: `left: ${at(salary.median)}` } }),
+      ]),
+      el("div", { cls: "range-ends" }, [el("span", { text: `Min ${pay(lo, cur)}` }), el("span", { text: `Max ${pay(hi, cur)}` })]),
+      el("div", { cls: "range-stats" }, [
+        el("div", {}, [el("strong", { text: pay(salary.p25, cur) }), document.createTextNode("25th percentile")]),
+        el("div", {}, [el("strong", { text: pay(salary.median, cur) }), document.createTextNode("Median")]),
+        el("div", {}, [el("strong", { text: pay(salary.p75, cur) }), document.createTextNode("75th percentile")]),
+      ]),
+      el("p", { cls: "evidence", text: `${level} confidence: based on ${salary.n_disclosed} of ${salary.n_total} postings that disclose pay` }),
+    ]);
+  }
+
+  function bandText(band) {
+    if (!band) return "Not enough disclosed salaries to recommend a band.";
+    let text = `${money(band.low, band.currency)} to ${money(band.high, band.currency)} a ${band.period} (median ${money(band.median, band.currency)})`;
+    if (band.currency === "INR" && band.period === "year") text += `; ${lpa(band.low)} to ${lpa(band.high)}`;
     return text;
   }
 
-  function list(items, empty = "None") {
-    return items.length ? el("ul", {}, items.map((item) => el("li", { text: item }))) : el("p", { text: empty });
+  function recommendationsPanel(rec) {
+    const skills = rec.top_skills.length
+      ? el("div", { cls: "chips" }, rec.top_skills.map((s) => el("span", { cls: "skill-chip", text: s })))
+      : el("span", { cls: "muted", text: "None identified" });
+    return panel("Recommendations", [el("dl", { cls: "rec" }, [
+      el("dt", { text: "Job title" }), el("dd", { text: rec.job_title }),
+      el("dt", { text: "Salary band" }), el("dd", { text: bandText(rec.salary_band) }),
+      el("dt", { text: "Top skills" }), el("dd", {}, [skills]),
+    ])]);
+  }
+
+  function list(items, cls) {
+    return items.length ? el("ul", { cls }, items.map((item) => el("li", { text: item }))) : el("p", { cls: "muted", text: "None" });
+  }
+
+  function notesPanel(notes) {
+    const qa = notes.questions_asked.map((q, i) => `${q} → ${notes.answers_given[i] ?? ""}`);
+    const sources = Object.entries(notes.sources).map(([name, count]) => `${name} ${num(count)}`).join(", ") || "None";
+    return el("details", { cls: "panel" }, [
+      el("summary", { text: "Run notes" }),
+      el("h3", { text: "Questions and answers" }), list(qa),
+      el("h3", { text: "Postings analysed" }), el("p", { cls: "mono", text: num(notes.postings_analysed) }),
+      el("h3", { text: "Sources" }), el("p", { text: sources }),
+      el("h3", { text: "Assumptions" }), list(notes.assumptions),
+      el("h3", { text: "Warnings" }), list(notes.warnings, "warnings"),
+    ]);
   }
 
   function downloadJson(brief) {
@@ -190,71 +497,35 @@
     URL.revokeObjectURL(url);
   }
 
-  function renderBrief(brief) {
-    const rec = brief.recommendations;
-    const notes = brief.run_notes;
-
-    const insights = brief.insights.length
-      ? el("ul", { cls: "insights" }, brief.insights.map((insight) => el("li", {}, [
-          el("span", { cls: `badge ${insight.confidence}`, text: insight.confidence }),
-          el("span", { text: insight.statement }),
-          el("span", { cls: "count", text: `${insight.postings_count} postings` }),
-        ])))
-      : el("p", { text: "No insights: insufficient evidence." });
-
-    const skills = rec.top_skills.length
-      ? el("div", { cls: "chips" }, rec.top_skills.map((skill) => el("span", { cls: "chip", text: skill })))
-      : el("span", { text: "None identified" });
-
-    const qa = notes.questions_asked.map((q, i) => `${q} → ${notes.answers_given[i] ?? ""}`);
-    const sources = Object.entries(notes.sources).map(([name, count]) => `${name} ${count}`).join(", ") || "None";
-
+  function renderBrief(brief, stats) {
     const markdownLink = el("a", {
       cls: "button", text: "Download Markdown",
       attrs: { href: `/api/runs/${encodeURIComponent(threadId)}/brief.md`, download: "brief.md" },
     });
     const jsonButton = el("button", { text: "Download JSON", attrs: { type: "button" } });
     jsonButton.addEventListener("click", () => downloadJson(brief));
-    const newButton = el("button", { text: "New search", attrs: { type: "button" } });
+    const newButton = el("button", { cls: "primary", text: "New search", attrs: { type: "button" } });
     newButton.addEventListener("click", reset);
 
     $("result").replaceChildren(
-      el("div", { cls: "card" }, [el("h2", { text: "Summary" }), el("p", { text: brief.summary })]),
-      el("div", { cls: "card" }, [el("h2", { text: "Insights" }), insights]),
-      el("div", { cls: "card" }, [
-        el("h2", { text: "Recommendations" }),
-        el("dl", {}, [
-          el("dt", { text: "Job title" }), el("dd", { text: rec.job_title }),
-          el("dt", { text: "Salary band" }), el("dd", { text: salaryText(rec.salary_band) }),
-          el("dt", { text: "Top skills" }), el("dd", {}, [skills]),
-        ]),
-      ]),
-      el("div", { cls: "card" }, [
-        el("h2", { text: "Hiring outlook" }),
-        el("p", {}, [
-          el("span", { cls: "outlook-label", text: brief.hiring_outlook.label }),
-          document.createTextNode(` — ${brief.hiring_outlook.reason}`),
-        ]),
-      ]),
-      el("div", { cls: "card" }, [
-        el("details", {}, [
-          el("summary", { text: "Run notes" }),
-          el("h3", { text: "Questions and answers" }), list(qa),
-          el("h3", { text: "Postings analysed" }), el("p", { text: notes.postings_analysed }),
-          el("h3", { text: "Sources" }), el("p", { text: sources }),
-          el("h3", { text: "Assumptions" }), list(notes.assumptions),
-          el("h3", { text: "Warnings" }), list(notes.warnings),
-        ]),
-      ]),
+      kpis(brief, stats),
+      panel("Summary", [el("p", { text: brief.summary, attrs: { style: "margin: 0" } })]),
+      insightsPanel(brief.insights),
+      el("div", { cls: "grid-2", attrs: { style: "margin-bottom: 18px" } }, [skillsPanel(stats), employersPanel(stats)]),
+      salaryPanel(brief.recommendations.salary_band, stats.salary),
+      recommendationsPanel(brief.recommendations),
+      notesPanel(brief.run_notes),
       el("div", { cls: "actions" }, [markdownLink, jsonButton, newButton]),
     );
     show("questions", false);
     show("start", false);
     show("result", true);
+    window.scrollTo({ top: 0 });
   }
 
   function reset() {
     threadId = null;
+    currentRequest = "";
     $("request").value = "";
     $("questions").replaceChildren();
     $("result").replaceChildren();
@@ -266,13 +537,24 @@
     $("request").focus();
   }
 
+  /* ---------- Wiring ---------- */
+
+  for (const example of EXAMPLES) {
+    const chip = el("button", { cls: "example", text: example, attrs: { type: "button" } });
+    chip.addEventListener("click", () => { $("request").value = example; $("request").focus(); });
+    $("examples").append(chip);
+  }
+
   $("run").addEventListener("click", () => {
     const text = $("request").value.trim();
     if (!text) { showError("Please describe the role and location."); return; }
+    currentRequest = text;
     $("questions").replaceChildren();
     show("questions", false);
     call("/api/runs", { request: text });
   });
+
+  loadHealth();
 </script>
 </body>
 </html>
