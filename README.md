@@ -25,6 +25,12 @@ A clear request goes straight to search and produces the full brief: KPI tiles, 
 
 "Engineer, Texas" is ambiguous, so the graph interrupts and asks which kind of engineer and which city before searching.
 
+### Optional second pause — review the search plan
+
+![Optional second pause — review the search plan](docs/images/web_plan_review.png)
+
+With 'Let me review the search plan before searching' ticked, the agent pauses again so the user can approve or edit the titles, location and date window before any job search runs.
+
 ### Brief after answering — Civil Engineer, Austin
 
 ![Brief after answering — Civil Engineer, Austin](docs/images/web_brief_texas.png)
@@ -48,6 +54,7 @@ graph TD;
 	parse_request(parse_request)
 	clarify(clarify)
 	plan_search(plan_search)
+	review_plan(review_plan)
 	fetch_postings(fetch_postings)
 	tools(tools<hr/><small><em>__tools = search_jobs</em></small>)
 	collect_postings(collect_postings)
@@ -66,7 +73,8 @@ graph TD;
 	fetch_postings -.-> tools;
 	parse_request -.-> clarify;
 	parse_request -.-> plan_search;
-	plan_search --> fetch_postings;
+	plan_search --> review_plan;
+	review_plan --> fetch_postings;
 	tools --> collect_postings;
 	write_brief --> __end__;
 ```
@@ -78,6 +86,7 @@ graph TD;
 | `parse_request` | Extracts role, location, country, seniority, work mode and currency; decides whether the request is clear and drafts up to 3 clarifying questions. Code forces "unclear" when role or location is missing and adds a fallback question if none were drafted. | LLM (structured output) + code guard |
 | `clarify` | Pauses the run with `interrupt()` and returns the user's answers to the Q&A log. | Code |
 | `plan_search` | Picks 2-3 title variants for the same role and the search window. Code puts the user's role first and caps variants at 3. | LLM (structured output) + code guard |
+| `review_plan` | Optional second pause, off by default. When `review_plan` is set it pauses with `interrupt()` so the user can approve the plan or edit its titles, location and date window; edits are validated against `SearchPlan` and an invalid edit keeps the proposed plan with a warning. | Code |
 | `fetch_postings` | Asks the model for `search_jobs` tool calls (one per title variant; broader on retries). Code keeps at most `MAX_SEARCHES_PER_ATTEMPT` calls. | LLM (tool calling) |
 | `tools` | LangGraph `ToolNode` that runs `search_jobs`, which queries Jooble and Adzuna. | Code |
 | `collect_postings` | Merges results, dedupes by id and by normalised title + company + location, drops stale postings and unrelated titles, counts attempts, records warnings. | Code |
@@ -92,10 +101,11 @@ graph TD;
 | Field | Type | Written by | Reducer |
 |---|---|---|---|
 | `raw_request` | `str` | caller | overwrite |
+| `review_plan` | `bool` | caller (input flag, default off) | overwrite |
 | `request` | `ParsedRequest \| None` | `parse_request` | overwrite |
 | `clarify_rounds` | `int` | `clarify` | overwrite |
-| `qa_log` | `list[dict[str, str]]` | `clarify` | `operator.add` |
-| `plan` | `SearchPlan \| None` | `plan_search` | overwrite |
+| `qa_log` | `list[dict[str, str]]` | `clarify`, `review_plan` | `operator.add` |
+| `plan` | `SearchPlan \| None` | `plan_search`, `review_plan` (on an edit) | overwrite |
 | `messages` | `list[AnyMessage]` | `fetch_postings`, `tools` | `add_messages` |
 | `postings` | `list[Posting]` | `collect_postings` | overwrite |
 | `fetch_attempts` | `int` | `plan_search` (reset), `collect_postings` | overwrite |
@@ -103,7 +113,7 @@ graph TD;
 | `stats` | `dict` | `aggregate` | overwrite |
 | `brief` | `MarketBrief \| None` | `write_brief` | overwrite |
 | `assumptions` | `list[str]` | any node (the parser's assumptions live in `request.assumptions`) | `operator.add` |
-| `warnings` | `list[str]` | `parse_request`, `collect_postings`, `extract_skills`, `aggregate`, `write_brief` | `operator.add` |
+| `warnings` | `list[str]` | `parse_request`, `review_plan`, `collect_postings`, `extract_skills`, `aggregate`, `write_brief` | `operator.add` |
 
 ### Routing decisions
 
@@ -119,10 +129,18 @@ graph TD;
 
 ### The pause
 
-`clarify` calls `interrupt({"questions": [...], "round": n})` as its first action, so nothing runs twice when the
+`clarify` calls `interrupt({"kind": "clarify", "questions": [...], "round": n})` as its first action, so nothing runs twice when the
 node is resumed. The graph is compiled with a `MemorySaver` checkpointer; the caller (CLI or web API) resumes the
 same `thread_id` with `graph.invoke(Command(resume=answers), config)`. The checkpointer's serializer is given an
 explicit allowlist of every Pydantic model in `scout/schemas.py`, so state round-trips as typed models.
+
+An optional second pause sits between `plan_search` and `fetch_postings`. When the caller sets `review_plan`
+(`--review-plan` in the CLI, the "Let me review the search plan before searching" checkbox in the web UI),
+`review_plan` calls `interrupt({"kind": "plan_review", "plan": {...}})` before any job API call. The run resumes
+with `{"approve": true}` or with any subset of `{"title_variants": [...], "location": "...", "max_days_old": n}`.
+The answer is logged in `qa_log`; an edit that fails `SearchPlan` validation is rejected with a warning and the
+proposed plan is used. Callers tell the two pauses apart by the payload's `kind`. With the flag off (the default),
+the node returns immediately and the run behaves exactly as before.
 
 ## Design decisions
 
@@ -224,7 +242,14 @@ CLI, ambiguous request (the agent asks questions in the terminal):
 python -m scout.cli "Engineer, Texas"
 ```
 
-Options: `--debug` also prints the search plan and statistics; `--save-to PATH` writes `brief.json`, `brief.md` and
+CLI, reviewing the search plan before any job search runs (approve with Enter, or type new titles, location or
+date window):
+
+```bash
+python -m scout.cli "Data Analyst, Bangalore" --review-plan
+```
+
+Options: `--review-plan` pauses to approve or edit the search plan; `--debug` also prints the search plan and statistics; `--save-to PATH` writes `brief.json`, `brief.md` and
 `clarifications.json` to `PATH` instead of a new `runs/<timestamp>_<role-location>/` folder.
 
 Web UI:
@@ -281,6 +306,7 @@ talent-market-scout/
 │   ├── nodes/
 │   │   ├── intake.py         parse_request, clarify
 │   │   ├── search.py         plan_search, fetch_postings, collect_postings
+│   │   ├── review.py         review_plan (optional plan approval)
 │   │   ├── analysis.py       fan-out router, extract_skills, aggregate
 │   │   └── brief.py          write_brief and its guards
 │   ├── analysis/

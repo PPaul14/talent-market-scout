@@ -28,12 +28,13 @@ class RunRequest(BaseModel):
     """Body of POST /api/runs."""
 
     request: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    review_plan: bool = False
 
 
 class ResumeRequest(BaseModel):
-    """Body of POST /api/runs/{thread_id}/resume."""
+    """Body of POST /api/runs/{thread_id}/resume: answers to questions, or a plan approval/edit."""
 
-    answers: list[str]
+    answers: list[str] | dict[str, Any]
 
 
 def _config(thread_id: str) -> dict:
@@ -45,12 +46,10 @@ def _respond(thread_id: str, result: dict) -> dict:
     """API response for a paused or finished run."""
     if "__interrupt__" in result:
         payload = result["__interrupt__"][0].value
-        return {
-            "thread_id": thread_id,
-            "status": "needs_input",
-            "round": payload["round"],
-            "questions": payload["questions"],
-        }
+        response = {"thread_id": thread_id, "status": "needs_input", "kind": payload["kind"]}
+        if payload["kind"] == "plan_review":
+            return {**response, "plan": payload["plan"]}
+        return {**response, "round": payload["round"], "questions": payload["questions"]}
     return {
         "thread_id": thread_id,
         "status": "done",
@@ -89,17 +88,20 @@ def health() -> dict:
 def start_run(body: RunRequest) -> dict:
     """Start a run for a hiring request."""
     thread_id = str(uuid.uuid4())
-    return _run(thread_id, {"raw_request": body.request, "clarify_rounds": 0})
+    return _run(thread_id, {"raw_request": body.request, "clarify_rounds": 0, "review_plan": body.review_plan})
 
 
 @app.post("/api/runs/{thread_id}/resume")
 def resume_run(thread_id: str, body: ResumeRequest) -> dict:
-    """Answer the clarifying questions of a paused run."""
+    """Answer the clarifying questions, or approve or edit the plan, of a paused run."""
     state = graph.get_state(_config(thread_id))
     if not state.values:
         raise HTTPException(status_code=404, detail="Run not found.")
     if not state.interrupts:
         raise HTTPException(status_code=409, detail="This run is not waiting for answers.")
+    expected = dict if state.interrupts[0].value.get("kind") == "plan_review" else list
+    if not isinstance(body.answers, expected):
+        raise HTTPException(status_code=422, detail="Answers do not match what the run is waiting for.")
     return _run(thread_id, Command(resume=body.answers))
 
 

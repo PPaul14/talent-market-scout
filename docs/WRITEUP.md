@@ -16,7 +16,7 @@ Tool results use `content_and_artifact`: the model sees a short summary (counts,
 
 `clarify` calls `interrupt()` as its first statement, with the 1–3 questions as payload. LangGraph saves a checkpoint (`MemorySaver`) and returns control to the caller. The caller resumes with `Command(resume=answers)` on the same `thread_id`; LangGraph re-runs `clarify` from the top, `interrupt()` now returns the answers, and they are appended to `qa_log`. Because the node re-runs on resume, nothing expensive happens before `interrupt()` — the LLM work lives in `parse_request`.
 
-The loop goes back through an edge (`clarify` → `parse_request`), not a loop inside a node, and is capped at 2 rounds. A vague answer is resolved into a recorded assumption: answering "any" to "Which city in Texas?" produced the assumption "Location set to Texas broadly". The web UI exposes the same mechanism over two endpoints (start, resume by `thread_id`).
+The loop goes back through an edge (`clarify` → `parse_request`), not a loop inside a node, and is capped at 2 rounds. A vague answer is resolved into a recorded assumption: answering "any" to "Which city in Texas?" produced the assumption "Location set to Texas broadly". The web UI exposes the same mechanism over two endpoints (start, resume by `thread_id`). An optional second pause (review_plan) uses the same interrupt/resume mechanism to let the user approve or edit the search titles, location and date window before any API calls are made; invalid edits are rejected by the Pydantic schema and the proposed plan is kept.
 
 ## Structured output and confidence
 

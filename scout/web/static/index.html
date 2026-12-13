@@ -60,7 +60,7 @@
 
   /* Form */
   label { display: block; font-weight: 600; margin: 0 0 6px; }
-  textarea, input[type=text] { width: 100%; font: inherit; color: var(--text); padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  textarea, input[type=text], input[type=number] { width: 100%; font: inherit; color: var(--text); padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
   textarea { min-height: 84px; resize: vertical; }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
   button, .button { font: 600 15px var(--sans); padding: 9px 18px; border-radius: 8px; cursor: pointer; border: 1px solid var(--border); background: #fff; color: var(--navy); text-decoration: none; display: inline-block; transition: background .15s, border-color .15s; }
@@ -88,6 +88,11 @@
   .original { margin: 0 0 14px; color: var(--muted); }
   .original q { color: var(--text); }
   .question { margin-top: 14px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 400; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .title-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .title-row input { flex: 1; min-width: 0; }
+  .days { max-width: 140px; }
 
   /* KPI tiles */
   .kpi-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
@@ -193,6 +198,7 @@
   <section id="start" class="panel">
     <label for="request">What role are you hiring for, and where?</label>
     <textarea id="request" maxlength="300" placeholder="e.g. Data Analyst, Bangalore"></textarea>
+    <label class="check" for="review-plan"><input type="checkbox" id="review-plan"> Let me review the search plan before searching</label>
     <div class="actions"><button id="run" class="primary" type="button">Run</button></div>
     <div class="examples" id="examples"><span>Try:</span></div>
   </section>
@@ -327,7 +333,8 @@
 
   function handle(data) {
     threadId = data.thread_id;
-    if (data.status === "needs_input") renderQuestions(data);
+    if (data.status === "needs_input" && data.kind === "plan_review") renderPlanReview(data.plan);
+    else if (data.status === "needs_input") renderQuestions(data);
     else renderBrief(data.brief, data.stats || {});
   }
 
@@ -351,6 +358,50 @@
     );
     show("questions", true);
     if (inputs.length) inputs[0].focus();
+  }
+
+  /* ---------- Plan review ---------- */
+
+  function renderPlanReview(plan) {
+    const titles = el("div", { attrs: { id: "titles" } });
+    function addTitle(value) {
+      const input = el("input", { attrs: { type: "text", autocomplete: "off", "aria-label": "Title variant" } });
+      input.value = value;
+      const remove = el("button", { text: "Remove", attrs: { type: "button" } });
+      const row = el("div", { cls: "title-row" }, [input, remove]);
+      remove.addEventListener("click", () => row.remove());
+      titles.append(row);
+      return input;
+    }
+    plan.title_variants.forEach(addTitle);
+    const add = el("button", { text: "Add title", attrs: { type: "button" } });
+    add.addEventListener("click", () => addTitle("").focus());
+    const location = el("input", { attrs: { type: "text", id: "plan-location", autocomplete: "off" } });
+    location.value = plan.location;
+    const days = el("input", { cls: "days", attrs: { type: "number", id: "plan-days", min: "1", max: "90", step: "1" } });
+    days.value = String(plan.max_days_old);
+
+    const approve = el("button", { cls: "primary", text: "Approve and search", attrs: { type: "button" } });
+    approve.addEventListener("click", () => {
+      const edited = {};
+      const newTitles = [...titles.querySelectorAll("input")].map((i) => i.value.trim()).filter(Boolean);
+      if (JSON.stringify(newTitles) !== JSON.stringify(plan.title_variants)) edited.title_variants = newTitles;
+      if (location.value.trim() !== plan.location) edited.location = location.value.trim();
+      if (Number(days.value) !== plan.max_days_old) edited.max_days_old = Number(days.value);
+      const answers = Object.keys(edited).length ? edited : { approve: true };
+      call(`/api/runs/${encodeURIComponent(threadId)}/resume`, { answers });
+    });
+
+    $("questions").replaceChildren(
+      el("div", { cls: "clarify-head" }, [el("h2", { text: "Review the search plan" })]),
+      el("p", { cls: "original" }, [document.createTextNode("Your request: "), el("q", { text: currentRequest })]),
+      el("div", { cls: "question" }, [el("label", { text: "Title variants" }), titles, add]),
+      el("div", { cls: "question" }, [el("label", { text: "Location", attrs: { for: "plan-location" } }), location]),
+      el("div", { cls: "question" }, [el("label", { text: "Max days old (1–90)", attrs: { for: "plan-days" } }), days]),
+      el("div", { cls: "actions" }, [approve]),
+    );
+    show("questions", true);
+    approve.focus();
   }
 
   /* ---------- Brief ---------- */
@@ -530,6 +581,7 @@
     threadId = null;
     currentRequest = "";
     $("request").value = "";
+    $("review-plan").checked = false;
     $("questions").replaceChildren();
     $("result").replaceChildren();
     show("questions", false);
@@ -554,7 +606,7 @@
     currentRequest = text;
     $("questions").replaceChildren();
     show("questions", false);
-    call("/api/runs", { request: text });
+    call("/api/runs", { request: text, review_plan: $("review-plan").checked });
   });
 
   loadHealth();

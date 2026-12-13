@@ -86,6 +86,7 @@ def test_ambiguous_request_then_resume_to_done(client: TestClient, tmp_path: Pat
     assert first.status_code == 200
     body = first.json()
     assert body["status"] == "needs_input"
+    assert body["kind"] == "clarify"
     assert body["round"] == 1
     assert body["questions"] == ["Which kind of analyst?", "Which city?"]
 
@@ -106,6 +107,22 @@ def test_ambiguous_request_then_resume_to_done(client: TestClient, tmp_path: Pat
     assert markdown.status_code == 200
     assert markdown.headers["content-type"].startswith("text/markdown")
     assert markdown.text == result["markdown"]
+
+
+def test_review_plan_flow(client: TestClient) -> None:
+    first = client.post("/api/runs", json={"request": "Analyst, Karnataka", "review_plan": True}).json()
+    assert first["status"] == "needs_input"
+    assert first["kind"] == "clarify"
+
+    second = client.post(f"/api/runs/{first['thread_id']}/resume", json={"answers": ["Data analyst", "Bengaluru"]}).json()
+    assert second["status"] == "needs_input"
+    assert second["kind"] == "plan_review"
+    assert second["plan"]["title_variants"] == ["Data Analyst"]
+    assert "questions" not in second
+
+    done = client.post(f"/api/runs/{first['thread_id']}/resume", json={"answers": {"approve": True}}).json()
+    assert done["status"] == "done"
+    assert done["brief"]["run_notes"]["answers_given"][-1] == "Approved as proposed"
 
 
 def test_resume_unknown_thread_is_404(client: TestClient) -> None:

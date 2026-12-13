@@ -73,7 +73,7 @@ def clarify(state: ScoutState) -> dict:
     """Pause for user answers to the clarifying questions and log them."""
     questions = state["request"].clarifying_questions
     round_no = state.get("clarify_rounds", 0) + 1
-    resume = interrupt({"questions": questions, "round": round_no})
+    resume = interrupt({"kind": "clarify", "questions": questions, "round": round_no})
 
     answers = [resume] if isinstance(resume, str) else list(resume or [])
     qa_log = []

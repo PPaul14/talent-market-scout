@@ -14,6 +14,7 @@ from scout import schemas
 from scout.nodes.analysis import aggregate, extract_skills, route_after_collect
 from scout.nodes.brief import write_brief
 from scout.nodes.intake import clarify, parse_request, route_after_parse
+from scout.nodes.review import review_plan
 from scout.nodes.search import collect_postings, fetch_postings, plan_search, route_after_fetch
 from scout.state import ScoutState
 from scout.tools.search import search_jobs
@@ -35,6 +36,7 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     builder.add_node("parse_request", parse_request)
     builder.add_node("clarify", clarify)
     builder.add_node("plan_search", plan_search)
+    builder.add_node("review_plan", review_plan)
     builder.add_node("fetch_postings", fetch_postings)
     builder.add_node("tools", ToolNode([search_jobs]))
     builder.add_node("collect_postings", collect_postings)
@@ -49,7 +51,8 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         {"clarify": "clarify", "plan_search": "plan_search"},
     )
     builder.add_edge("clarify", "parse_request")
-    builder.add_edge("plan_search", "fetch_postings")
+    builder.add_edge("plan_search", "review_plan")
+    builder.add_edge("review_plan", "fetch_postings")
     builder.add_conditional_edges(
         "fetch_postings",
         route_after_fetch,
