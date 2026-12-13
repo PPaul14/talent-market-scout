@@ -1,0 +1,37 @@
+{
+  "count": 1234,
+  "results": [
+    {
+      "id": "5001",
+      "title": "Backend Engineer",
+      "company": {"display_name": "Acme Tech"},
+      "location": {"display_name": "Bengaluru, Karnataka"},
+      "description": "Build REST APIs in Python and FastAPI.",
+      "created": "2026-12-01T10:00:00Z",
+      "salary_min": 1200000,
+      "salary_max": 1800000,
+      "salary_is_predicted": "0",
+      "redirect_url": "https://www.adzuna.in/details/5001"
+    },
+    {
+      "id": "5002",
+      "title": "Python Developer",
+      "company": {"display_name": "Globex"},
+      "location": {"display_name": "Pune, Maharashtra"},
+      "description": "Django and PostgreSQL.",
+      "created": "2026-12-03T09:15:00Z",
+      "salary_min": 900000,
+      "salary_max": 900000,
+      "salary_is_predicted": "1",
+      "redirect_url": "https://www.adzuna.in/details/5002"
+    },
+    {
+      "id": "5003",
+      "title": "Software Engineer",
+      "location": {"display_name": "Hyderabad, Telangana"},
+      "description": "Microservices on AWS.",
+      "created": "2026-12-05T12:00:00Z",
+      "redirect_url": "https://www.adzuna.in/details/5003"
+    }
+  ]
+}

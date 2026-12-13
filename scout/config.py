@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     adzuna_app_id: str | None = None
     adzuna_app_key: str | None = None
     adzuna_country: str = "in"
+    adzuna_enabled: bool = True
 
     jooble_api_key: str | None = None
 
@@ -47,6 +48,8 @@ class Settings(BaseSettings):
     max_fetch_retries: int = 2
     batch_size: int = 40
     max_clarify_rounds: int = 2
+
+    cache_ttl_hours: int = 24
 
 
 @lru_cache

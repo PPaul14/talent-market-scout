@@ -1,0 +1,34 @@
+{
+  "totalCount": 87,
+  "jobs": [
+    {
+      "id": -7395012345678901234,
+      "title": "Backend Developer",
+      "company": "Initech",
+      "location": "Bengaluru, Karnataka",
+      "snippet": "&nbsp;<b>Python</b> backend role with Kafka &amp; Redis.&nbsp;",
+      "salary": "₹12,00,000 - ₹18,00,000 a year",
+      "updated": "2026-12-04T08:30:00.0000000",
+      "link": "https://jooble.org/desc/-7395012345678901234"
+    },
+    {
+      "id": 2222,
+      "title": "Software Engineer",
+      "company": "Hooli",
+      "location": "Remote",
+      "snippet": "Work on <i>microservices</i>.",
+      "salary": "",
+      "updated": "2026-12-06T00:00:00.0000000",
+      "link": "https://jooble.org/desc/2222"
+    },
+    {
+      "id": 3333,
+      "title": "Full Stack Engineer",
+      "location": "Chennai, Tamil Nadu",
+      "snippet": "React and Node.js.",
+      "salary": "",
+      "updated": "2026-12-07T11:00:00.0000000",
+      "link": "https://jooble.org/desc/3333"
+    }
+  ]
+}

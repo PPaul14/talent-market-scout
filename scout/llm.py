@@ -19,7 +19,6 @@ def get_chat_model(provider: str) -> BaseChatModel:
         return ChatGoogleGenerativeAI(
             model=settings.gemini_model,
             google_api_key=settings.google_api_key,
-            temperature=0,
             max_retries=2,
         )
     if provider == "groq":
