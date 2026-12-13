@@ -10,11 +10,17 @@ State fields have explicit reducers: most fields are replaced, while `qa_log`, `
 
 The two routing decisions are conditional edges: `route_after_parse` (clarify or continue) and `route_after_collect` (fetch again, fan out to batches, or skip to `aggregate` when there are no postings). Both are pure functions; any warnings are written by nodes, not routers.
 
+Tool results use `content_and_artifact`: the model sees a short summary (counts, sample titles, errors) to decide whether to broaden, while the full postings travel as the artifact to code, so the model never re-types data it could corrupt. Routing lives in pure router functions on the graph's edges, not inside nodes, so every decision is visible in the graph and testable on its own.
+
 ## Human-in-the-loop
 
 `clarify` calls `interrupt()` as its first statement, with the 1–3 questions as payload. LangGraph saves a checkpoint (`MemorySaver`) and returns control to the caller. The caller resumes with `Command(resume=answers)` on the same `thread_id`; LangGraph re-runs `clarify` from the top, `interrupt()` now returns the answers, and they are appended to `qa_log`. Because the node re-runs on resume, nothing expensive happens before `interrupt()` — the LLM work lives in `parse_request`.
 
 The loop goes back through an edge (`clarify` → `parse_request`), not a loop inside a node, and is capped at 2 rounds. A vague answer is resolved into a recorded assumption: answering "any" to "Which city in Texas?" produced the assumption "Location set to Texas broadly". The web UI exposes the same mechanism over two endpoints (start, resume by `thread_id`).
+
+## Structured output and confidence
+
+Tool selection uses `bind_tools`; every other LLM call returns a Pydantic schema via `with_structured_output`. Field descriptions act as instructions, validators trim over-long lists instead of failing, and each call retries and then falls back to a second provider (Gemini → Groq). If the brief writer still fails, the brief is assembled from computed facts with a rule-based outlook. Confidence is set by rules on supporting postings (demand: High ≥ 50, Medium ≥ 25; salary: High ≥ 30 disclosed and ≥ 30% share, Medium ≥ 10; skills: High ≥ 20 postings and ≥ 25% share, Medium ≥ 8 postings or ≥ 15% share). These thresholds come from sample-size reasoning, not calibration against labelled data, which is listed under What's next.
 
 ## Failure modes (observed, not hypothetical)
 
@@ -25,6 +31,7 @@ The loop goes back through an edge (`clarify` → `parse_request`), not a loop i
 - **The hiring outlook is demand-side only.** No candidate-supply data is available, so the label is a proxy from posting volume and freshness, and its reason can be generic.
 - **Paused runs live in memory.** Restarting the server loses a run waiting for answers.
 - **Data access is fragile.** Jooble keys are per country, and the Adzuna key is limited to a 25-call trial, so an HTTP cache and per-source fallbacks keep the agent working when one source fails.
+- **Edge cases degrade rather than crash.** More than 200 postings are split into batches; thin results trigger up to two broader searches, then a "limited data" warning; zero postings produce an "insufficient evidence" brief with no LLM call; API errors are retried, cached, and fall back to the other source.
 
 ## What's next
 
