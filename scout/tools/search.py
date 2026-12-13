@@ -15,7 +15,7 @@ def search_jobs(query: str, location: str, country_code: str, max_days_old: int 
     """Search live job postings for one job title in one location. Call once per title variant. Use a broader location (e.g. the state or country) to get more results."""
     fetchers: dict[str, Callable[[], tuple[list[Posting], int]]] = {
         "adzuna": lambda: fetch_adzuna(query, location, country_code, max_days_old),
-        "jooble": lambda: fetch_jooble(query, location),
+        "jooble": lambda: fetch_jooble(query, location, country_code),
     }
     postings: list[Posting] = []
     returned: dict[str, int] = {}

@@ -27,7 +27,7 @@ def isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         _env_file=None,
         adzuna_app_id="test-id",
         adzuna_app_key="test-key",
-        jooble_api_key="test-jooble-key",
+        jooble_keys={"us": "test-jooble-us", "in": "test-jooble-in"},
     )
     monkeypatch.setattr(sources, "get_settings", lambda: settings)
     monkeypatch.setattr(http_cache, "CACHE_DIR", tmp_path / "http")
@@ -73,7 +73,7 @@ def test_adzuna_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_jooble_mapping(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = use_transport(monkeypatch, by_host)
 
-    postings, total = fetch_jooble("python developer", "Bengaluru")
+    postings, total = fetch_jooble("python developer", "Bengaluru", "in")
 
     assert total == 87
     assert json.loads(calls[0].content)["ResultOnPage"] == 50
@@ -92,7 +92,7 @@ def test_missing_fields_do_not_crash(monkeypatch: pytest.MonkeyPatch) -> None:
     use_transport(monkeypatch, lambda request: httpx.Response(200, json={"jobs": [{}], "results": [{}]}))
 
     adzuna, adzuna_total = fetch_adzuna("x", "y", "in", 30)
-    jooble, jooble_total = fetch_jooble("x", "y")
+    jooble, jooble_total = fetch_jooble("x", "y", "in")
 
     assert adzuna[0].title == "" and adzuna[0].created is None and adzuna_total == 0
     assert jooble[0].salary_text is None and jooble_total == 0
@@ -102,7 +102,7 @@ def test_http_401_raises_source_unavailable(monkeypatch: pytest.MonkeyPatch) -> 
     calls = use_transport(monkeypatch, lambda request: httpx.Response(401))
 
     with pytest.raises(SourceUnavailable):
-        fetch_jooble("python developer", "Bengaluru")
+        fetch_jooble("python developer", "Bengaluru", "in")
     assert len(calls) == 1
 
 
@@ -136,3 +136,45 @@ def test_search_jobs_keeps_jooble_when_adzuna_fails(monkeypatch: pytest.MonkeyPa
     assert "test-key" not in message.content
     assert len(message.artifact) == 3
     assert all(p["source"] == "jooble" for p in message.artifact)
+
+
+@pytest.mark.parametrize(
+    ("country", "host", "key"),
+    [("us", "jooble.org", "test-jooble-us"), ("in", "in.jooble.org", "test-jooble-in")],
+)
+def test_jooble_host_per_country(monkeypatch: pytest.MonkeyPatch, country: str, host: str, key: str) -> None:
+    calls = use_transport(monkeypatch, by_host)
+
+    fetch_jooble("python developer", "Anywhere", country)
+
+    assert calls[0].url.host == host
+    assert calls[0].url.path == f"/api/{key}"
+
+
+def test_jooble_missing_country_key_raises(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = use_transport(monkeypatch, by_host)
+
+    with pytest.raises(SourceUnavailable, match="no API key for country 'de'"):
+        fetch_jooble("python developer", "Berlin", "de")
+    assert calls == []
+
+
+def test_empty_responses_are_not_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = {"count": 0, "results": [], "totalCount": 0, "jobs": []}
+    calls = use_transport(monkeypatch, lambda request: httpx.Response(200, json=empty))
+
+    for _ in range(2):
+        fetch_adzuna("python developer", "Nowhere", "in", 30)
+        fetch_jooble("python developer", "Nowhere", "in")
+
+    assert len(calls) == 4
+    assert not http_cache.CACHE_DIR.exists() or not any(http_cache.CACHE_DIR.iterdir())
+
+
+def test_non_empty_responses_are_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = use_transport(monkeypatch, by_host)
+
+    for _ in range(2):
+        fetch_jooble("python developer", "Bengaluru", "in")
+
+    assert len(calls) == 1

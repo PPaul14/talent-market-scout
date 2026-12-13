@@ -18,7 +18,6 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
 
 ADZUNA_URL = "https://api.adzuna.com/v1/api/jobs"
-JOOBLE_URL = "https://jooble.org/api"
 ADZUNA_COUNTRIES: frozenset[str] = frozenset(
     {"gb", "us", "at", "au", "be", "br", "ca", "ch", "de", "es", "fr", "in", "it", "mx", "nl", "nz", "pl", "sg", "za"}
 )
@@ -151,17 +150,25 @@ def fetch_adzuna(
     return postings, int(data.get("count") or 0)
 
 
-def fetch_jooble(query: str, location: str, page: int = 1) -> tuple[list[Posting], int]:
-    """Fetch one page of Jooble postings; return (postings, total available)."""
-    settings = get_settings()
-    if not settings.jooble_api_key:
-        raise SourceUnavailable("jooble: JOOBLE_API_KEY is not set")
+def jooble_host(country_code: str) -> str:
+    """Return the Jooble API host for a country site."""
+    country = country_code.lower()
+    return "jooble.org" if country == "us" else f"{country}.jooble.org"
+
+
+def fetch_jooble(query: str, location: str, country_code: str, page: int = 1) -> tuple[list[Posting], int]:
+    """Fetch one page of Jooble postings from the country's site; return (postings, total available)."""
+    country = country_code.lower()
+    api_keys = {code.lower(): value for code, value in get_settings().jooble_keys.items()}
+    api_key = api_keys.get(country)
+    if not api_key:
+        raise SourceUnavailable(f"jooble: no API key for country '{country}'")
 
     body = {"keywords": query, "location": location, "page": page, "ResultOnPage": RESULTS_PER_PAGE}
-    key = http_cache.cache_key("jooble", body)
+    key = http_cache.cache_key("jooble", {**body, "country": country})
     data = http_cache.get(key)
     if data is None:
-        data = _request("jooble", "POST", f"{JOOBLE_URL}/{settings.jooble_api_key}", json=body)
+        data = _request("jooble", "POST", f"https://{jooble_host(country)}/api/{api_key}", json=body)
         http_cache.set(key, data)
 
     postings = [_map_jooble(job) for job in data.get("jobs") or []]

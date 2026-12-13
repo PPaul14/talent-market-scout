@@ -14,9 +14,10 @@ SECRET_FIELDS: frozenset[str] = frozenset(
         "groq_api_key",
         "adzuna_app_id",
         "adzuna_app_key",
-        "jooble_api_key",
     }
 )
+# Secret dicts: print only their keys (country codes), never their values.
+SECRET_DICT_FIELDS: frozenset[str] = frozenset({"jooble_keys"})
 
 
 class Settings(BaseSettings):
@@ -42,7 +43,7 @@ class Settings(BaseSettings):
     adzuna_country: str = "in"
     adzuna_enabled: bool = True
 
-    jooble_api_key: str | None = None
+    jooble_keys: dict[str, str] = {}
 
     min_postings: int = 25
     max_fetch_retries: int = 2
@@ -63,6 +64,8 @@ if __name__ == "__main__":
     for name, value in settings.model_dump().items():
         if name in SECRET_FIELDS:
             shown = "set" if value else "MISSING"
+        elif name in SECRET_DICT_FIELDS:
+            shown = ", ".join(sorted(value)) if value else "MISSING"
         else:
             shown = value
         print(f"{name.upper()}: {shown}")
