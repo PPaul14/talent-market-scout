@@ -5,6 +5,32 @@ evidence-backed talent market brief. It asks clarifying questions when the reque
 live job postings (Jooble and Adzuna), extracts the skills employers ask for, computes demand and salary
 statistics in code, and writes a short brief in which every number is traced back to the postings it came from.
 
+## Screenshots
+
+### Home
+
+![Home](docs/images/web_home.png)
+
+The request form with example chips; the header shows the LLM provider and the job sources that are configured.
+
+### Clear request — Data Analyst, Bangalore
+
+![Clear request — Data Analyst, Bangalore](docs/images/web_brief_bangalore.png)
+
+A clear request goes straight to search and produces the full brief: KPI tiles, insights with confidence, skills, employers, salary range and recommendations.
+
+### Ambiguous request — the agent pauses to ask
+
+![Ambiguous request — the agent pauses to ask](docs/images/web_clarify_texas.png)
+
+"Engineer, Texas" is ambiguous, so the graph interrupts and asks which kind of engineer and which city before searching.
+
+### Brief after answering — Civil Engineer, Austin
+
+![Brief after answering — Civil Engineer, Austin](docs/images/web_brief_texas.png)
+
+After the answers "civil" and "Austin", the same run resumes and produces a brief for Civil Engineer in Austin.
+
 ## How it works
 
 ### Graph
