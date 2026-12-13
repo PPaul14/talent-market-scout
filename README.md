@@ -18,7 +18,7 @@ config:
     curve: linear
 ---
 graph TD;
-	__start__([<p>__start__</p>]):::first
+	__start__([<p>__start__</p>])
 	parse_request(parse_request)
 	clarify(clarify)
 	plan_search(plan_search)
@@ -28,7 +28,7 @@ graph TD;
 	extract_skills(extract_skills)
 	aggregate(aggregate)
 	write_brief(write_brief)
-	__end__([<p>__end__</p>]):::last
+	__end__([<p>__end__</p>])
 	__start__ --> parse_request;
 	aggregate --> write_brief;
 	clarify --> parse_request;
@@ -43,9 +43,6 @@ graph TD;
 	plan_search --> fetch_postings;
 	tools --> collect_postings;
 	write_brief --> __end__;
-	classDef default fill:#f2f0ff,line-height:1.2
-	classDef first fill-opacity:0
-	classDef last fill:#bfb6fc
 ```
 
 ### Nodes
