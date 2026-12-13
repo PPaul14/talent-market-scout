@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     max_fetch_retries: int = 2
     batch_size: int = 40
     max_clarify_rounds: int = 2
+    max_searches_per_attempt: int = 3
 
     cache_ttl_hours: int = 24
 

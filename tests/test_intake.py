@@ -3,14 +3,14 @@
 import logging
 
 import pytest
-from langchain_core.messages import BaseMessage
+from langchain_core.messages import AIMessage, BaseMessage
 from langgraph.types import Command
 
 from scout.config import get_settings
 from scout.graph import build_graph, make_checkpointer
-from scout.nodes import intake
+from scout.nodes import intake, search
 from scout.nodes.intake import parse_request, route_after_parse
-from scout.schemas import ParsedRequest
+from scout.schemas import ParsedRequest, SearchPlan
 
 CLEAR = ParsedRequest(role="Software Engineer", location="Austin", country_code="us", is_clear=True)
 UNCLEAR = ParsedRequest(
@@ -65,6 +65,9 @@ def test_graph_clarify_round_trip(monkeypatch: pytest.MonkeyPatch, caplog: pytes
         return next(responses)
 
     monkeypatch.setattr(intake, "_call_parser", fake_parser)
+    plan = SearchPlan(title_variants=["Software Engineer"], location="Austin")
+    monkeypatch.setattr(search, "_call_planner", lambda messages: plan)
+    monkeypatch.setattr(search, "_call_fetcher", lambda messages: AIMessage(content=""))
     graph = build_graph(make_checkpointer())
     config = {"configurable": {"thread_id": "test-1"}}
 

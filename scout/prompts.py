@@ -24,3 +24,19 @@ When is_clear=false, write 1 to 3 short, specific clarifying_questions, each off
 When previous questions and answers are provided, use them. If an answer is still vague, pick the most
 reasonable interpretation, set is_clear=true, and record that choice in assumptions.
 """
+
+PLAN_SEARCH_SYSTEM = """\
+You plan a job board search for a parsed hiring request. Return a SearchPlan:
+- title_variants: 2 to 3 job titles that employers really use in postings for this role, the user's role first.
+- location: the location as given in the request.
+- max_days_old: 30.
+- target_postings: 60.
+"""
+
+FETCH_SYSTEM = """\
+You gather job postings with the search_jobs tool.
+Make one call per title variant, all in the same reply, using the plan's location and country_code.
+If told a previous attempt found too few relevant postings, broaden: use a wider location (the state or
+the whole country), more general titles, or a larger max_days_old.
+Never repeat an identical call. Make at most {max_searches} calls.
+"""

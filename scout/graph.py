@@ -7,11 +7,20 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.prebuilt import ToolNode
 from pydantic import BaseModel
 
 from scout import schemas
 from scout.nodes.intake import clarify, parse_request, route_after_parse
+from scout.nodes.search import (
+    collect_postings,
+    fetch_postings,
+    plan_search,
+    route_after_collect,
+    route_after_fetch,
+)
 from scout.state import ScoutState
+from scout.tools.search import search_jobs
 
 
 def make_checkpointer() -> MemorySaver:
@@ -24,8 +33,8 @@ def make_checkpointer() -> MemorySaver:
     return MemorySaver(serde=JsonPlusSerializer(allowed_msgpack_modules=allowed))
 
 
-def plan_search(state: ScoutState) -> dict:
-    """Placeholder; builds the search plan in a later step."""
+def extract_skills(state: ScoutState) -> dict:
+    """Placeholder; extracts skills in a later step."""
     return {}
 
 
@@ -35,6 +44,10 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
     builder.add_node("parse_request", parse_request)
     builder.add_node("clarify", clarify)
     builder.add_node("plan_search", plan_search)
+    builder.add_node("fetch_postings", fetch_postings)
+    builder.add_node("tools", ToolNode([search_jobs]))
+    builder.add_node("collect_postings", collect_postings)
+    builder.add_node("extract_skills", extract_skills)
 
     builder.add_edge(START, "parse_request")
     builder.add_conditional_edges(
@@ -43,7 +56,19 @@ def build_graph(checkpointer: BaseCheckpointSaver | None = None) -> CompiledStat
         {"clarify": "clarify", "plan_search": "plan_search"},
     )
     builder.add_edge("clarify", "parse_request")
-    builder.add_edge("plan_search", END)
+    builder.add_edge("plan_search", "fetch_postings")
+    builder.add_conditional_edges(
+        "fetch_postings",
+        route_after_fetch,
+        {"tools": "tools", "collect_postings": "collect_postings"},
+    )
+    builder.add_edge("tools", "collect_postings")
+    builder.add_conditional_edges(
+        "collect_postings",
+        route_after_collect,
+        {"fetch_postings": "fetch_postings", "extract_skills": "extract_skills"},
+    )
+    builder.add_edge("extract_skills", END)
 
     return builder.compile(checkpointer=checkpointer or make_checkpointer())
 

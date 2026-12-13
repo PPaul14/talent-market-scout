@@ -79,10 +79,10 @@ def _parse_datetime(value: Any) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
-def _strip_html(text: str) -> str:
-    """Remove HTML tags and entities and collapse whitespace."""
-    collapsed = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
-    return re.sub(r" ([.,;:!?])", r"\1", collapsed)
+def _clean_text(text: str) -> str:
+    """Decode HTML entities (with or without ";"), strip tags and collapse whitespace."""
+    untagged = re.sub(r"<[^>]+>", " ", html.unescape(text))
+    return re.sub(r" ([.,;:!?])", r"\1", " ".join(untagged.split()))
 
 
 def _number(value: Any) -> float | None:
@@ -98,7 +98,7 @@ def _map_adzuna(job: dict[str, Any]) -> Posting:
     return Posting(
         id=f"adzuna-{job.get('id', '')}",
         source="adzuna",
-        title=job.get("title") or "",
+        title=_clean_text(job.get("title") or ""),
         company=(job.get("company") or {}).get("display_name") or None,
         location=(job.get("location") or {}).get("display_name") or None,
         description=job.get("description") or "",
@@ -115,10 +115,10 @@ def _map_jooble(job: dict[str, Any]) -> Posting:
     return Posting(
         id=f"jooble-{job.get('id', '')}",
         source="jooble",
-        title=job.get("title") or "",
+        title=_clean_text(job.get("title") or ""),
         company=job.get("company") or None,
         location=job.get("location") or None,
-        description=_strip_html(job.get("snippet") or ""),
+        description=_clean_text(job.get("snippet") or ""),
         created=_parse_datetime(job.get("updated")),
         salary_text=(job.get("salary") or "").strip() or None,
         url=job.get("link") or None,

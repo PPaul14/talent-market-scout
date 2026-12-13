@@ -7,15 +7,15 @@ from collections.abc import Callable
 from langchain_core.tools import tool
 
 from scout.schemas import Posting
-from scout.tools.sources import fetch_adzuna, fetch_jooble
+from scout.tools import sources
 
 
 @tool(response_format="content_and_artifact")
 def search_jobs(query: str, location: str, country_code: str, max_days_old: int = 30) -> tuple[str, list[dict]]:
     """Search live job postings for one job title in one location. Call once per title variant. Use a broader location (e.g. the state or country) to get more results."""
     fetchers: dict[str, Callable[[], tuple[list[Posting], int]]] = {
-        "adzuna": lambda: fetch_adzuna(query, location, country_code, max_days_old),
-        "jooble": lambda: fetch_jooble(query, location, country_code),
+        "adzuna": lambda: sources.fetch_adzuna(query, location, country_code, max_days_old),
+        "jooble": lambda: sources.fetch_jooble(query, location, country_code),
     }
     postings: list[Posting] = []
     returned: dict[str, int] = {}

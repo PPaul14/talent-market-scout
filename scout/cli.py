@@ -3,6 +3,7 @@
 import json
 import sys
 import uuid
+from collections import Counter
 
 from langgraph.types import Command
 
@@ -32,6 +33,17 @@ def main(argv: list[str]) -> None:
     print(result["request"].model_dump_json(indent=2))
     print("\nQ&A log:")
     print(json.dumps(result.get("qa_log", []), indent=2))
+
+    plan = result.get("plan")
+    postings = result.get("postings", [])
+    print("\nPlan:")
+    print(plan.model_dump_json(indent=2) if plan else "null")
+    print(f"\nPostings: {len(postings)}")
+    print(f"Per source: {json.dumps(dict(Counter(p.source for p in postings)))}")
+    print(f"Fetch attempts: {result.get('fetch_attempts', 0)}")
+    print("First titles:")
+    for posting in postings[:5]:
+        print(f"  - {posting.title}")
     print("\nWarnings:")
     print(json.dumps(result.get("warnings", []), indent=2))
 
